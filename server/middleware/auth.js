@@ -33,7 +33,7 @@ export const hashToken = (token) =>
 export const cookieOptions = (remember = true) => ({
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
   path: "/",
   ...(remember ? { maxAge: THIRTY_DAYS } : {}),
 });

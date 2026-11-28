@@ -84,8 +84,9 @@ async function startServer() {
     await connectDB();
     await runInitialSeed();
   } catch (err) {
-    console.warn("\n⚠️  [MongoDB Warning] Could not connect to MongoDB at " + (process.env.MONGO_URI || "mongodb://127.0.0.1:27017/stitchcraft"));
-    console.warn("👉 Please ensure MongoDB is running locally (run: `net start MongoDB` or `mongod`), or set your MongoDB Atlas connection string in .env as MONGO_URI.\n");
+    console.warn("\n⚠️  [MongoDB Warning] Could not connect to MongoDB at " + (process.env.MONGO_URI || process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/stitchcraft"));
+    console.warn("👉 Error details:", err.message);
+    console.warn("👉 Please check that 0.0.0.0/0 is whitelisted in MongoDB Atlas Network Access, or ensure credentials are correct.\n");
   }
 }
 
