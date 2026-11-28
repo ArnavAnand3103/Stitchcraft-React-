@@ -1,9 +1,15 @@
 import axios from "axios";
 
-const baseURL =
+const rawBaseURL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
   (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL) ||
-  "/api";
+  "";
+
+let baseURL = "/api";
+if (rawBaseURL) {
+  const clean = rawBaseURL.replace(/\/+$/, "");
+  baseURL = clean.endsWith("/api") ? clean : `${clean}/api`;
+}
 
 const api = axios.create({
   baseURL,
@@ -30,6 +36,6 @@ api.interceptors.response.use(
 );
 
 export const getErrorMessage = (err) =>
-  err?.response?.data?.message || "Something went wrong. Please try again.";
+  err?.response?.data?.message || err?.message || "Something went wrong. Please try again.";
 
 export default api;

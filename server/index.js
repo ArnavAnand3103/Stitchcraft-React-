@@ -40,19 +40,26 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-// API Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/bookings", bookingsRoutes);
-app.use("/api/customers", customersRoutes);
-app.use("/api/fabrics", fabricsRoutes);
-app.use("/api/fabric-selections", fabricSelectionsRoutes);
-app.use("/api/measurements", measurementsRoutes);
-app.use("/api/notifications", notificationsRoutes);
-app.use("/api/orders", ordersRoutes);
-app.use("/api/payments", paymentsRoutes);
-app.use("/api/profile", profileRoutes);
-app.use("/api/reports", reportsRoutes);
-app.use("/api/trials", trialsRoutes);
+// API Routes (mounted under both /api/... and /... for maximum compatibility)
+const routes = [
+  ["/auth", authRoutes],
+  ["/bookings", bookingsRoutes],
+  ["/customers", customersRoutes],
+  ["/fabrics", fabricsRoutes],
+  ["/fabric-selections", fabricSelectionsRoutes],
+  ["/measurements", measurementsRoutes],
+  ["/notifications", notificationsRoutes],
+  ["/orders", ordersRoutes],
+  ["/payments", paymentsRoutes],
+  ["/profile", profileRoutes],
+  ["/reports", reportsRoutes],
+  ["/trials", trialsRoutes],
+];
+
+routes.forEach(([pathPrefix, handler]) => {
+  app.use(`/api${pathPrefix}`, handler);
+  app.use(pathPrefix, handler);
+});
 
 // Health check endpoint
 app.get("/api/health", (req, res) => {
