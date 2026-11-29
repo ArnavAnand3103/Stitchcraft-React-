@@ -27,6 +27,7 @@ export function AuthProvider({ children }) {
       });
       return data.user;
     } catch {
+      localStorage.removeItem("stitchcraft_token");
       setUser((prev) => (prev ? null : prev));
       return null;
     }
@@ -50,7 +51,10 @@ export function AuthProvider({ children }) {
   }, [refreshUser]);
 
   useEffect(() => {
-    const onExpired = () => setUser(null);
+    const onExpired = () => {
+      localStorage.removeItem("stitchcraft_token");
+      setUser(null);
+    };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
   }, []);
@@ -67,6 +71,9 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (payload) => {
     const data = await authService.login(payload);
+    if (data.token) {
+      localStorage.setItem("stitchcraft_token", data.token);
+    }
     setUser(data.user);
     return data.user;
   }, []);
@@ -75,6 +82,7 @@ export function AuthProvider({ children }) {
     try {
       await authService.logout();
     } finally {
+      localStorage.removeItem("stitchcraft_token");
       setUser(null);
     }
   }, []);

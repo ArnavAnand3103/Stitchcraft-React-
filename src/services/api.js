@@ -17,17 +17,29 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// Automatically attach Bearer token to all outgoing requests if available
+api.interceptors.request.use(
+  (config) => {
+    if (typeof window !== "undefined") {
+      const token =
+        localStorage.getItem("stitchcraft_token") ||
+        localStorage.getItem("token");
+      if (token && !config.headers.Authorization) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const url = error.config?.url || "";
     const status = error.response?.status;
-    const message = error.response?.data?.message || "";
     if (typeof window !== "undefined" && !url.includes("/auth/")) {
       if (status === 401) {
-        window.dispatchEvent(new Event("auth:expired"));
-      }
-      if (status === 403 && message === "Forbidden") {
         window.dispatchEvent(new Event("auth:expired"));
       }
     }

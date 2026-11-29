@@ -52,7 +52,7 @@ router.post("/login", async (req, res) => {
 
     const token = generateToken(user._id, user.role);
     res.cookie("token", token, cookieOptions(remember));
-    return res.json({ user: user.toJSON(), message: "Logged in successfully" });
+    return res.json({ user: user.toJSON(), token, message: "Logged in successfully" });
   } catch (err) {
     return res.status(500).json({ message: err.message || "Login failed" });
   }
@@ -117,7 +117,7 @@ router.post("/signup", async (req, res) => {
 
     const token = generateToken(user._id, user.role);
     res.cookie("token", token, cookieOptions(true));
-    return res.status(201).json({ user: user.toJSON(), message: "Account created successfully" });
+    return res.status(201).json({ user: user.toJSON(), token, message: "Account created successfully" });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(409).json({ message: "An account with this email already exists" });

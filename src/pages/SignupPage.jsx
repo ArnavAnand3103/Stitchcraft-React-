@@ -89,6 +89,9 @@ export default function SignupPage() {
         return;
       }
 
+      if (res.token) {
+        localStorage.setItem("stitchcraft_token", res.token);
+      }
       setUser(res.user);
       toast.success(`Welcome to StitchCraft, ${res.user.name.split(" ")[0]}`);
       router.push("/dashboard");
