@@ -8,19 +8,30 @@ let hasSeeded = false;
 export async function runInitialSeed() {
   if (hasSeeded) return;
   try {
-    // 1. Ensure Default Admin Account exists
-    const adminExists = await User.findOne({ role: "admin" });
-    if (!adminExists) {
-      const hashedPassword = await bcrypt.hash("Admin@123", 12);
-      await User.create({
-        name: "Atelier Administrator",
-        email: "admin@stitchcraft.com",
-        phone: "+1 (555) 019-2834",
-        password: hashedPassword,
-        role: "admin",
-        approvalStatus: "approved",
-      });
-      console.log("[Seed] Created default admin account: admin@stitchcraft.com / Admin@123");
+    // 1. Ensure Default Admin Account exists with admin@gmail.com / Admin@123
+    const targetAdmin = await User.findOne({ email: "admin@gmail.com" });
+    const legacyAdmin = await User.findOne({ email: "admin@stitchcraft.com", role: "admin" });
+
+    if (legacyAdmin && !targetAdmin) {
+      legacyAdmin.email = "admin@gmail.com";
+      legacyAdmin.password = await bcrypt.hash("Admin@123", 12);
+      legacyAdmin.approvalStatus = "approved";
+      await legacyAdmin.save();
+      console.log("[Seed] Migrated default admin account to: admin@gmail.com / Admin@123");
+    } else if (!targetAdmin) {
+      const adminExists = await User.findOne({ role: "admin" });
+      if (!adminExists) {
+        const hashedPassword = await bcrypt.hash("Admin@123", 12);
+        await User.create({
+          name: "Atelier Administrator",
+          email: "admin@gmail.com",
+          phone: "+1 (555) 019-2834",
+          password: hashedPassword,
+          role: "admin",
+          approvalStatus: "approved",
+        });
+        console.log("[Seed] Created default admin account: admin@gmail.com / Admin@123");
+      }
     }
 
     // 1b. Ensure at least one Default Approved Tailor Account exists

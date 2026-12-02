@@ -10,7 +10,7 @@ router.get("/stats", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const filter = {
-      email: { $ne: "admin@stitchcraft.com" },
+      email: { $nin: ["admin@gmail.com", "admin@stitchcraft.com"] },
       $or: [{ tailorId: req.user._id }, { tailorId: null }],
     };
     const total = await Customer.countDocuments(filter);
@@ -35,7 +35,7 @@ router.get("/", requireTailor, async (req, res) => {
     const status = req.query.status || "";
 
     const query = {
-      email: { $ne: "admin@stitchcraft.com" },
+      email: { $nin: ["admin@gmail.com", "admin@stitchcraft.com"] },
       $or: [{ tailorId: req.user._id }, { tailorId: null }],
     };
     if (search) {
