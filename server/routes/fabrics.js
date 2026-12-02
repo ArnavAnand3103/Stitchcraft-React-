@@ -1,12 +1,12 @@
 import express from "express";
 import connectDB from "../lib/db.js";
 import Fabric from "../models/Fabric.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import { requireAuth, requireTailor } from "../middleware/auth.js";
 
 const router = express.Router();
 
 // GET /api/fabrics/stats
-router.get("/stats", requireAdmin, async (req, res) => {
+router.get("/stats", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const total = await Fabric.countDocuments();
@@ -43,7 +43,7 @@ router.get("/", requireAuth, async (req, res) => {
 });
 
 // POST /api/fabrics
-router.post("/", requireAdmin, async (req, res) => {
+router.post("/", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const { name, category, color, description, pricePerMeter, availableQuantity, imageUrl } =
@@ -89,7 +89,7 @@ router.get("/:id", requireAuth, async (req, res) => {
 });
 
 // PUT /api/fabrics/:id
-router.put("/:id", requireAdmin, async (req, res) => {
+router.put("/:id", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const fabric = await Fabric.findByIdAndUpdate(req.params.id, req.body, {
@@ -104,7 +104,7 @@ router.put("/:id", requireAdmin, async (req, res) => {
 });
 
 // DELETE /api/fabrics/:id
-router.delete("/:id", requireAdmin, async (req, res) => {
+router.delete("/:id", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const fabric = await Fabric.findByIdAndDelete(req.params.id);

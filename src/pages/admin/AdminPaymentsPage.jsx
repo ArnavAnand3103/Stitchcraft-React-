@@ -19,7 +19,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import LoadingSpinner from "@/components/common/LoadingSpinner";
 
 const PAYMENT_STATUSES = ["Pending", "Successful", "Failed"];
-const PAYMENT_METHODS = ["Cash", "UPI", "Card"];
+const PAYMENT_METHODS = ["Cash", "UPI", "Card", "Razorpay"];
 
 const STATUS_COLORS = {
   Pending: "bg-amber-100 text-amber-700",
@@ -31,6 +31,7 @@ const METHOD_COLORS = {
   Cash: "bg-emerald-50 text-emerald-700",
   UPI: "bg-blue-50 text-blue-700",
   Card: "bg-purple-50 text-purple-700",
+  Razorpay: "bg-indigo-50 text-indigo-700",
 };
 
 function formatDate(d) {
@@ -82,7 +83,7 @@ export default function AdminPaymentsPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       fetchAll();
     }
   }, [fetchAll, user]);
@@ -108,7 +109,7 @@ export default function AdminPaymentsPage() {
     }
   };
 
-  if (authLoading || !user || user.role !== "admin") {
+  if (authLoading || !user || user.role !== "tailor") {
     return (
       <div className="grid min-h-screen place-items-center bg-[#F8F6F2]">
         <LoadingSpinner size="lg" />

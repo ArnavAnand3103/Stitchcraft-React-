@@ -89,6 +89,38 @@ export async function requireAdmin(req, res, next) {
   }
 }
 
+export async function requireTailor(req, res, next) {
+  try {
+    const user = await getAuthUser(req);
+    if (!user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    if (user.role !== "tailor") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    return res.status(500).json({ message: err.message || "Authorization error" });
+  }
+}
+
+export async function requireTailorOrAdmin(req, res, next) {
+  try {
+    const user = await getAuthUser(req);
+    if (!user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    if (user.role !== "tailor" && user.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    return res.status(500).json({ message: err.message || "Authorization error" });
+  }
+}
+
 export const isEmail = (val) => /^\S+@\S+\.\S+$/.test(String(val).trim());
 export const isPhone = (val) => /^[\d\s+\-().]{7,20}$/.test(String(val).trim());
 export const isStrongPassword = (val) => {

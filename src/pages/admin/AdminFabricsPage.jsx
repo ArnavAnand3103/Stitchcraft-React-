@@ -26,6 +26,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import fabricService from "@/services/fabricService";
 import { getErrorMessage } from "@/services/api";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { getSelectionColors, getColorSwatchHex } from "@/utils/fabricColors";
 
 const CATEGORIES = ["All", "Cotton", "Silk", "Linen", "Denim", "Polyester", "Other"];
 const FORM_CATEGORIES = ["Cotton", "Silk", "Linen", "Denim", "Polyester", "Other"];
@@ -137,7 +138,7 @@ export default function FabricManagement() {
 
   // Initial load & live updates
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       fetchStats();
       fetchFabrics("", "All");
       fetchAllSelections();
@@ -170,11 +171,13 @@ export default function FabricManagement() {
     const custEmail = item.userId?.email || item.customerId?.email || "";
     const fabricName = item.fabricId?.name || "";
     const fabricCat = item.fabricId?.category || "";
+    const chosenCols = getSelectionColors(item, item.fabricId).join(" ");
     return (
       custName.toLowerCase().includes(term) ||
       custEmail.toLowerCase().includes(term) ||
       fabricName.toLowerCase().includes(term) ||
-      fabricCat.toLowerCase().includes(term)
+      fabricCat.toLowerCase().includes(term) ||
+      chosenCols.toLowerCase().includes(term)
     );
   });
 
@@ -218,7 +221,7 @@ export default function FabricManagement() {
       return;
     }
     if (!formData.color.trim()) {
-      setFormError("Please enter the fabric color.");
+      setFormError("Fabric color is required.");
       return;
     }
     const price = Number(formData.pricePerMeter);
@@ -296,7 +299,7 @@ export default function FabricManagement() {
     }
   };
 
-  if (user && user.role !== "admin") {
+  if (user && user.role !== "tailor") {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -305,11 +308,11 @@ export default function FabricManagement() {
               <ShieldAlert className="w-8 h-8 text-amber-500" />
             </div>
             <h2 className="font-serif text-2xl font-bold text-espresso mb-3">
-              Administrator Access Required
+              Tailor Access Required
             </h2>
             <p className="text-muted text-sm leading-relaxed">
-              Fabric management is restricted to authorized Atelier Administrators.
-              Please sign in with an administrator account to manage fabrics and customer selections.
+              Fabric management is restricted to approved Atelier Tailors.
+              Please sign in with an approved tailor account to manage fabrics and customer selections.
             </p>
           </div>
         </div>
@@ -782,13 +785,24 @@ export default function FabricManagement() {
 
                             {/* Category & Color */}
                             <td className="px-6 py-4">
-                              <div className="space-y-1">
+                              <div className="space-y-1.5">
                                 <span className="inline-block rounded-full bg-champagne/15 px-2.5 py-0.5 text-xs font-semibold text-espresso">
                                   {fabric.category || "General"}
                                 </span>
-                                <p className="text-xs text-muted">
-                                  Color: <strong>{fabric.color || "Standard"}</strong>
-                                </p>
+                                <div className="flex flex-wrap gap-1">
+                                  {getSelectionColors(item, fabric).map((col) => (
+                                    <span
+                                      key={col}
+                                      className="inline-flex items-center gap-1 rounded-full border border-line bg-ivory/60 px-2 py-0.5 text-[11px] font-medium text-espresso"
+                                    >
+                                      <span
+                                        className="h-2.5 w-2.5 rounded-full border border-line shrink-0"
+                                        style={{ backgroundColor: getColorSwatchHex(col) }}
+                                      />
+                                      <span>{col}</span>
+                                    </span>
+                                  ))}
+                                </div>
                               </div>
                             </td>
 
@@ -906,7 +920,6 @@ export default function FabricManagement() {
                       ))}
                     </select>
                   </div>
-
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
                       Color <span className="text-red-500">*</span>
@@ -916,7 +929,7 @@ export default function FabricManagement() {
                       name="color"
                       value={formData.color}
                       onChange={handleChange}
-                      placeholder="e.g. Royal Blue, White"
+                      placeholder="e.g. Ivory, Midnight Blue"
                       className="w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm text-espresso transition-all focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/20"
                       required
                     />

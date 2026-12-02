@@ -23,6 +23,21 @@ export async function runInitialSeed() {
       console.log("[Seed] Created default admin account: admin@stitchcraft.com / Admin@123");
     }
 
+    // 1b. Ensure at least one Default Approved Tailor Account exists
+    const tailorExists = await User.findOne({ role: "tailor" });
+    if (!tailorExists) {
+      const hashedTailorPassword = await bcrypt.hash("Tailor@123", 12);
+      await User.create({
+        name: "Master Tailor",
+        email: "tailor@stitchcraft.com",
+        phone: "+1 (555) 019-4821",
+        password: hashedTailorPassword,
+        role: "tailor",
+        approvalStatus: "approved",
+      });
+      console.log("[Seed] Created default tailor account: tailor@stitchcraft.com / Tailor@123");
+    }
+
     // 2. Sync registered customer users into Customer directory
     const customerUsers = await User.find({ role: "customer" });
     for (const u of customerUsers) {

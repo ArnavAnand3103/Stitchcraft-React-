@@ -2,10 +2,11 @@ import express from "express";
 import connectDB from "../lib/db.js";
 import Trial from "../models/Trial.js";
 import Booking from "../models/Booking.js";
+import Order from "../models/Order.js";
 import User from "../models/User.js";
 import "../models/Fabric.js";
 import { requireAuth, getAuthUser } from "../middleware/auth.js";
-import createNotification, { getAdminUserId } from "../lib/createNotification.js";
+import createNotification, { notifyTailors } from "../lib/createNotification.js";
 
 const router = express.Router();
 
@@ -29,7 +30,7 @@ router.get("/", requireAuth, async (req, res) => {
     const user = req.user;
     let trials;
 
-    if (user.role === "admin") {
+    if (user.role === "tailor") {
       trials = await Trial.find()
         .populate("customerId", "name email phone")
         .populate({
@@ -58,8 +59,8 @@ router.get("/", requireAuth, async (req, res) => {
 router.post("/", requireAuth, async (req, res) => {
   try {
     const user = req.user;
-    if (user.role === "admin") {
-      return res.status(403).json({ message: "Admins cannot request trials" });
+    if (user.role === "tailor" || user.role === "admin") {
+      return res.status(403).json({ message: "Only customers can request trials" });
     }
 
     await connectDB();
@@ -93,16 +94,20 @@ router.post("/", requireAuth, async (req, res) => {
     const trial = await Trial.create({
       customerId: user._id,
       bookingId,
+      tailorId: booking.tailorId || null,
       requestedDate: trialDate,
       requestedTime,
       instructions: instructions || "",
       status: "Pending",
     });
 
-    const populated = await Trial.findById(trial._id).populate({
-      path: "bookingId",
-      select: "garmentType status deliveryDate",
-    });
+    // Link this trial to any existing order for the same booking so Tailor Order Management stays synced
+    await Order.updateMany(
+      { bookingId: booking._id, trialId: null },
+      { $set: { trialId: trial._id } }
+    );
+
+    const populated = await getTrialById(trial._id);
 
     // Notify customer
     await createNotification({
@@ -113,17 +118,13 @@ router.post("/", requireAuth, async (req, res) => {
       relatedId: trial._id,
     });
 
-    // Notify admin
-    const adminId = await getAdminUserId();
-    if (adminId) {
-      await createNotification({
-        userId: adminId,
-        title: "New Trial Request",
-        message: `${user.name} requested a fitting trial for booking #${bookingId.toString().slice(-6).toUpperCase()}.`,
-        type: "Trial",
-        relatedId: trial._id,
-      });
-    }
+    // Notify approved tailors
+    await notifyTailors({
+      title: "New Trial Request",
+      message: `${user.name} requested a fitting trial for booking #${bookingId.toString().slice(-6).toUpperCase()}.`,
+      type: "Trial",
+      relatedId: trial._id,
+    });
 
     return res.status(201).json({ trial: populated, message: "Trial requested successfully" });
   } catch (err) {
@@ -140,7 +141,7 @@ router.get("/:id", requireAuth, async (req, res) => {
       return res.status(404).json({ message: "Trial not found" });
     }
 
-    if (req.user.role !== "admin" && String(trial.customerId._id) !== String(req.user._id)) {
+    if (req.user.role !== "tailor" && String(trial.customerId._id) !== String(req.user._id)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -170,7 +171,10 @@ router.put("/:id", async (req, res) => {
 
     const body = req.body;
 
-    if (user.role === "admin") {
+    if (user.role === "tailor") {
+      if (!trial.tailorId) {
+        trial.tailorId = user._id;
+      }
       const { status, confirmedDate, confirmedTime } = body;
       if (status) trial.status = status;
       if (confirmedDate !== undefined) trial.confirmedDate = confirmedDate ? new Date(confirmedDate) : null;
@@ -192,7 +196,7 @@ router.put("/:id", async (req, res) => {
     const updated = await getTrialById(req.params.id);
 
     // Notifications
-    if (user.role === "admin" && body.status) {
+    if (user.role === "tailor" && body.status) {
       const isConfirmed = body.status === "Confirmed";
       const message = isConfirmed
         ? `Your fitting trial is confirmed for ${
@@ -207,17 +211,13 @@ router.put("/:id", async (req, res) => {
         type: "Trial",
         relatedId: trial._id,
       });
-    } else if (user.role !== "admin" && body.status === "Cancelled") {
-      const adminId = await getAdminUserId();
-      if (adminId) {
-        await createNotification({
-          userId: adminId,
-          title: "Trial Request Cancelled",
-          message: `${user.name} cancelled their fitting trial request.`,
-          type: "Trial",
-          relatedId: trial._id,
-        });
-      }
+    } else if (user.role !== "tailor" && body.status === "Cancelled") {
+      await notifyTailors({
+        title: "Trial Request Cancelled",
+        message: `${user.name} cancelled their fitting trial request.`,
+        type: "Trial",
+        relatedId: trial._id,
+      });
     }
 
     return res.json({ trial: updated, message: "Trial updated successfully" });
@@ -229,15 +229,16 @@ router.put("/:id", async (req, res) => {
 // DELETE /api/trials/:id
 router.delete("/:id", requireAuth, async (req, res) => {
   try {
-    if (req.user.role !== "admin") {
-      return res.status(403).json({ message: "Only admin can delete trials" });
+    if (req.user.role !== "tailor") {
+      return res.status(403).json({ message: "Only tailor can delete trials" });
     }
 
     await connectDB();
-    const trial = await Trial.findByIdAndDelete(req.params.id);
-    if (!trial) {
+    const existing = await Trial.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({ message: "Trial not found" });
     }
+    await Trial.findByIdAndDelete(req.params.id);
 
     return res.json({ message: "Trial deleted successfully" });
   } catch (err) {

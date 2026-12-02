@@ -14,6 +14,7 @@ import {
   isStrongPassword,
   getAuthUser,
 } from "../middleware/auth.js";
+import createNotification, { getAdminUserId } from "../lib/createNotification.js";
 
 const router = express.Router();
 
@@ -98,6 +99,16 @@ router.post("/signup", async (req, res) => {
     });
 
     if (isTailor) {
+      const adminId = await getAdminUserId();
+      if (adminId) {
+        await createNotification({
+          userId: adminId,
+          title: "New Tailor Registration",
+          message: `${name} (${email}) registered as a tailor and is awaiting your approval.`,
+          type: "General",
+          relatedId: user._id,
+        });
+      }
       return res.status(201).json({
         pending: true,
         message: "Tailor request submitted. You can sign in once an admin approves your account.",

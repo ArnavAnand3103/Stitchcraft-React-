@@ -7,20 +7,39 @@ import {
   IndianRupee,
   X,
   ChevronDown,
+  ShieldCheck,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import orderService from "@/services/orderService";
 import paymentService from "@/services/paymentService";
 import { getErrorMessage } from "@/services/api";
+import { useAuth } from "@/components/providers/AuthProvider";
 
-const PAYMENT_METHODS = ["Cash", "UPI", "Card"];
+const PAYMENT_METHODS = ["Razorpay", "Cash", "UPI", "Card"];
 
 const METHOD_INFO = {
+  Razorpay:
+    "Pay securely via Razorpay Test Mode (supports Test Cards, Test UPI like success@razorpay, & Netbanking).",
   Cash: "Payment will be recorded as a cash transaction.",
   UPI: "Demo UPI payment — no real transaction will occur. For demonstration purposes only.",
   Card: "Demo card payment — no real transaction will occur. No card details are stored.",
 };
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 function formatDate(d) {
   if (!d) return "—";
@@ -51,6 +70,7 @@ function AmountRow({ label, value, highlight }) {
 }
 
 export default function MakePaymentPage() {
+  const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrderId, setSelectedOrderId] = useState("");
@@ -58,7 +78,7 @@ export default function MakePaymentPage() {
   const [paidForSelected, setPaidForSelected] = useState(0);
 
   const [amount, setAmount] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [paymentMethod, setPaymentMethod] = useState("Razorpay");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(null); // holds last payment response
@@ -115,6 +135,90 @@ export default function MakePaymentPage() {
   const remaining = Math.max(0, totalAmt - paidForSelected);
   const isFullyPaid = totalAmt > 0 && remaining <= 0;
 
+  const handleRazorpayPayment = async (parsedAmount) => {
+    const loaded = await loadRazorpayScript();
+    if (!loaded || !window.Razorpay) {
+      toast.error("Unable to load Razorpay Checkout. Please check your internet connection.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const { razorpayOrder, keyId } = await paymentService.createRazorpayOrder({
+        orderId: selectedOrderId,
+        amount: parsedAmount,
+      });
+
+      const checkoutKey = keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
+      if (!checkoutKey) {
+        toast.error("Razorpay Key ID is missing.");
+        setSubmitting(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: checkoutKey,
+        amount: razorpayOrder.amount,
+        currency: razorpayOrder.currency || "INR",
+        name: "StitchCraft Atelier",
+        description: `Order #${shortId(selectedOrderId)} — ${
+          selectedOrder?.bookingId?.garmentType || "Bespoke Tailoring"
+        }`,
+        order_id: razorpayOrder.id,
+        prefill: {
+          name: user?.name || "",
+          email: user?.email || "",
+          contact: String(user?.phone || "").replace(/\D/g, "").length >= 10
+            ? String(user?.phone || "").replace(/\D/g, "").slice(-10)
+            : "",
+        },
+        notes: {
+          orderId: selectedOrderId,
+        },
+        theme: {
+          color: "#B89A68",
+        },
+        handler: async (response) => {
+          try {
+            const verified = await paymentService.verifyRazorpayPayment({
+              orderId: selectedOrderId,
+              amount: parsedAmount,
+              note,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+            setSuccess(verified.payment);
+            toast.success("Razorpay payment verified and recorded!");
+            setAmount("");
+            setNote("");
+            setPaidForSelected((prev) => prev + parsedAmount);
+            fetchOrders();
+          } catch (err) {
+            toast.error(getErrorMessage(err));
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setSubmitting(false);
+          },
+        },
+      });
+
+      rzp.on("payment.failed", (resp) => {
+        toast.error(resp?.error?.description || "Razorpay payment failed. Please try again.");
+        setSubmitting(false);
+      });
+
+      rzp.open();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const parsed = Number(amount);
@@ -126,6 +230,16 @@ export default function MakePaymentPage() {
       toast.error(`Amount cannot exceed remaining balance of ₹${remaining}`);
       return;
     }
+
+    if (paymentMethod === "Razorpay") {
+      if (parsed < 1) {
+        toast.error("Minimum Razorpay payment amount is ₹1");
+        return;
+      }
+      await handleRazorpayPayment(parsed);
+      return;
+    }
+
     try {
       setSubmitting(true);
       const data = await paymentService.createPayment({
@@ -182,6 +296,11 @@ export default function MakePaymentPage() {
                   ₹{Number(success.amount).toLocaleString("en-IN")} via{" "}
                   {success.paymentMethod} — {success.paymentStatus}
                 </p>
+                {success.razorpayPaymentId && (
+                  <p className="text-xs font-mono text-green-700 mt-0.5">
+                    Razorpay Payment ID: {success.razorpayPaymentId}
+                  </p>
+                )}
               </div>
               <button
                 className="ml-auto rounded-lg p-1 text-green-600 hover:bg-green-100"
@@ -255,7 +374,7 @@ export default function MakePaymentPage() {
 
               {totalAmt === 0 && selectedOrder && (
                 <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                  The admin has not set a total amount for this order yet. You can still record a payment.
+                  The tailor has not set a total amount for this order yet. You can still record a payment.
                 </p>
               )}
 
@@ -312,7 +431,7 @@ export default function MakePaymentPage() {
                   <label className="block text-xs font-semibold text-[#898078] mb-2">
                     Payment Method
                   </label>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {PAYMENT_METHODS.map((m) => (
                       <button
                         key={m}
@@ -324,12 +443,15 @@ export default function MakePaymentPage() {
                             : "border-[#EAE5DE] bg-white text-[#898078] hover:border-[#B89A68]/50"
                         }`}
                       >
-                        {m}
+                        {m === "Razorpay" ? "Razorpay (Test)" : m}
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-[#898078] bg-[#F8F6F2] rounded-xl px-3 py-2 border border-[#EAE5DE]">
-                    {METHOD_INFO[paymentMethod]}
+                  <p className="mt-2 text-xs text-[#898078] bg-[#F8F6F2] rounded-xl px-3 py-2 border border-[#EAE5DE] flex items-center gap-2">
+                    {paymentMethod === "Razorpay" && (
+                      <ShieldCheck size={15} className="text-[#B89A68] shrink-0" />
+                    )}
+                    <span>{METHOD_INFO[paymentMethod]}</span>
                   </p>
                 </div>
 
@@ -354,11 +476,19 @@ export default function MakePaymentPage() {
                   disabled={submitting || !selectedOrderId || !amount}
                   className="w-full rounded-xl bg-[#B89A68] py-3.5 text-sm font-semibold text-white shadow-md hover:bg-[#a0885a] transition-colors disabled:opacity-60"
                 >
-                  {submitting ? "Recording Payment…" : "Record Payment"}
+                  {submitting
+                    ? paymentMethod === "Razorpay"
+                      ? "Opening Razorpay Checkout…"
+                      : "Recording Payment…"
+                    : paymentMethod === "Razorpay"
+                    ? `Pay ${amount ? `₹${Number(amount).toLocaleString("en-IN")} ` : ""}with Razorpay`
+                    : "Record Payment"}
                 </button>
 
                 <p className="text-center text-xs text-[#898078]">
-                  This is a demonstration payment. No real transaction occurs.
+                  {paymentMethod === "Razorpay"
+                    ? "Razorpay Test Mode enabled — use Test Card or success@razorpay UPI."
+                    : "This is a demonstration payment. No real transaction occurs."}
                 </p>
               </div>
             )}

@@ -19,6 +19,11 @@ const bookingSchema = new mongoose.Schema(
       ref: "User",
       required: [true, "Customer is required"],
     },
+    tailorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     garmentType: {
       type: String,
       required: [true, "Garment type is required"],

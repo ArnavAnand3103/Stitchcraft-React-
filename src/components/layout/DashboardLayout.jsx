@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Menu, Scissors } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
-import Sidebar, { NAV_ITEMS } from "./Sidebar";
+import Sidebar, { NAV_ITEMS, ADMIN_NAV_ITEMS } from "./Sidebar";
 import ModuleView from "../dashboard/ModuleView";
 import { useAuth } from "../providers/AuthProvider";
 import NotificationBell from "../notifications/NotificationBell";
@@ -16,48 +16,61 @@ export default function DashboardLayout({ children, defaultTab = "dashboard" }) 
   const pathname = usePathname();
 
   useEffect(() => {
-    if (pathname === "/admin/customers") {
+    if (pathname === "/admin/dashboard" || pathname === "/admin") {
+      setActiveTab("dashboard");
+    } else if (pathname === "/admin/users") {
+      setActiveTab("users");
+    } else if (pathname === "/admin/tailors" || pathname.startsWith("/admin/tailors/")) {
+      setActiveTab("tailors");
+    } else if (pathname === "/admin/approvals") {
+      setActiveTab("approvals");
+    } else if (pathname === "/admin/bookings") {
+      setActiveTab("bookings");
+    } else if (pathname === "/admin/orders") {
+      setActiveTab("orders");
+    } else if (pathname === "/admin/reports" || pathname === "/tailor/reports") {
+      setActiveTab("analytics");
+    } else if (pathname === "/admin/profile" || pathname === "/profile") {
+      setActiveTab("settings");
+    } else if (pathname === "/tailor/customers") {
       setActiveTab("customers");
     } else if (
-      pathname === "/admin/measurements" ||
+      pathname === "/tailor/measurements" ||
       pathname === "/my-measurements"
     ) {
       setActiveTab("measurements");
     } else if (
-      pathname === "/admin/fabrics" ||
+      pathname === "/tailor/fabrics" ||
       pathname === "/fabrics" ||
       pathname === "/my-fabrics"
     ) {
       setActiveTab("fabrics");
     } else if (
-      pathname === "/admin/bookings" ||
+      pathname === "/tailor/bookings" ||
       pathname === "/my-bookings" ||
       pathname === "/book-stitch"
     ) {
       setActiveTab("bookings");
     } else if (
-      pathname === "/admin/trials" ||
+      pathname === "/tailor/trials" ||
       pathname === "/my-trials" ||
       pathname === "/schedule-trial"
     ) {
       setActiveTab("trials");
     } else if (
-      pathname === "/admin/orders" ||
+      pathname === "/tailor/orders" ||
       pathname === "/my-orders"
     ) {
       setActiveTab("orders");
     } else if (
-      pathname === "/admin/payments" ||
+      pathname === "/tailor/payments" ||
       pathname === "/my-payments" ||
       pathname === "/make-payment"
     ) {
       setActiveTab("payments");
-    } else if (pathname === "/admin/reports") {
-      setActiveTab("analytics");
-    } else if (pathname === "/profile") {
-      setActiveTab("settings");
     } else if (
       pathname === "/notifications" ||
+      pathname === "/tailor/notifications" ||
       pathname === "/admin/notifications"
     ) {
       setActiveTab("notifications");
@@ -67,72 +80,92 @@ export default function DashboardLayout({ children, defaultTab = "dashboard" }) 
   }, [pathname, defaultTab]);
 
   const handleTabSelect = (tabId) => {
-    // Tabs that show a ModuleView card in-place (no navigation) for non-admin users
-    // must still setActiveTab so the sidebar highlights and the card renders.
-    // Tabs that always navigate must setActiveTab after deciding the destination.
+    const isTailor = user?.role === "tailor";
+    const isAdmin = user?.role === "admin";
+
+    if (isAdmin) {
+      setActiveTab(tabId);
+      if (tabId === "dashboard") router.push("/admin/dashboard");
+      else if (tabId === "users") router.push("/admin/users");
+      else if (tabId === "tailors") router.push("/admin/tailors");
+      else if (tabId === "approvals") router.push("/admin/approvals");
+      else if (tabId === "bookings") router.push("/admin/bookings");
+      else if (tabId === "orders") router.push("/admin/orders");
+      else if (tabId === "analytics") router.push("/admin/reports");
+      else if (tabId === "settings") router.push("/admin/profile");
+      else if (tabId === "notifications") router.push("/admin/notifications");
+      return;
+    }
 
     if (tabId === "customers") {
       setActiveTab(tabId);
-      if (user?.role === "admin") router.push("/admin/customers");
-      // customers: non-admin sees ModuleView "access denied" card — no navigation needed
+      if (isTailor) router.push("/tailor/customers");
     } else if (tabId === "measurements") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/measurements" : "/my-measurements");
+      router.push(isTailor ? "/tailor/measurements" : "/my-measurements");
     } else if (tabId === "fabrics") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/fabrics" : "/fabrics");
+      router.push(isTailor ? "/tailor/fabrics" : "/fabrics");
     } else if (tabId === "bookings") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/bookings" : "/my-bookings");
+      router.push(isTailor ? "/tailor/bookings" : "/my-bookings");
     } else if (tabId === "trials") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/trials" : "/my-trials");
+      router.push(isTailor ? "/tailor/trials" : "/my-trials");
     } else if (tabId === "orders") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/orders" : "/my-orders");
+      router.push(isTailor ? "/tailor/orders" : "/my-orders");
     } else if (tabId === "payments") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/payments" : "/my-payments");
+      router.push(isTailor ? "/tailor/payments" : "/my-payments");
     } else if (tabId === "analytics") {
       setActiveTab(tabId);
-      if (user?.role === "admin") router.push("/admin/reports");
-      // non-admin: ModuleView renders "access denied" card — no navigation needed
+      if (isTailor) router.push("/tailor/reports");
     } else if (tabId === "settings") {
       setActiveTab(tabId);
       router.push("/profile");
     } else if (tabId === "notifications") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin/notifications" : "/notifications");
+      router.push(isTailor ? "/tailor/notifications" : "/notifications");
     } else if (tabId === "dashboard") {
       setActiveTab(tabId);
-      router.push(user?.role === "admin" ? "/admin" : "/dashboard");
+      router.push(isTailor ? "/tailor" : "/dashboard");
     } else {
-      // settings, analytics (non-admin), etc. — just show ModuleView in place
       setActiveTab(tabId);
     }
   };
 
-  const isDedicatedAdminPage =
-    pathname === "/admin/customers" ||
-    pathname === "/admin/measurements" ||
+  const isDedicatedPage =
+    pathname === "/admin/dashboard" ||
+    pathname === "/admin/users" ||
+    pathname === "/admin/tailors" ||
+    pathname.startsWith("/admin/tailors/") ||
+    pathname === "/admin/approvals" ||
+    pathname === "/admin/bookings" ||
+    pathname === "/admin/orders" ||
+    pathname === "/admin/reports" ||
+    pathname === "/admin/profile" ||
+    pathname === "/admin/notifications" ||
+    pathname === "/tailor/customers" ||
+    pathname === "/tailor/measurements" ||
     pathname === "/my-measurements" ||
-    pathname === "/admin/fabrics" ||
+    pathname === "/tailor/fabrics" ||
     pathname === "/fabrics" ||
     pathname === "/my-fabrics" ||
-    pathname === "/admin/bookings" ||
+    pathname === "/tailor/bookings" ||
     pathname === "/my-bookings" ||
     pathname === "/book-stitch" ||
-    pathname === "/admin/trials" ||
+    pathname === "/tailor/trials" ||
     pathname === "/my-trials" ||
     pathname === "/schedule-trial" ||
-    pathname === "/admin/orders" ||
+    pathname === "/tailor/orders" ||
     pathname === "/my-orders" ||
-    pathname === "/admin/payments" ||
+    pathname === "/tailor/payments" ||
     pathname === "/my-payments" ||
     pathname === "/make-payment" ||
     pathname === "/notifications" ||
-    pathname === "/admin/notifications" ||
-    pathname === "/admin/reports" ||
+    pathname === "/tailor/notifications" ||
+    pathname === "/tailor/reports" ||
     pathname === "/profile";
 
   // Returns true when the active tab's expected URL(s) match the current pathname.
@@ -140,33 +173,45 @@ export default function DashboardLayout({ children, defaultTab = "dashboard" }) 
   function tabMatchesPathname(tab, path) {
     switch (tab) {
       case "dashboard":
-        return path === "/admin" || path === "/dashboard";
+        return path === "/admin/dashboard" || path === "/admin" || path === "/tailor" || path === "/dashboard";
+      case "users":
+        return path === "/admin/users";
+      case "tailors":
+        return path === "/admin/tailors" || path.startsWith("/admin/tailors/");
+      case "approvals":
+        return path === "/admin/approvals";
       case "customers":
-        return path === "/admin/customers";
+        return path === "/tailor/customers";
       case "measurements":
-        return path === "/admin/measurements" || path === "/my-measurements";
+        return path === "/tailor/measurements" || path === "/my-measurements";
       case "fabrics":
-        return path === "/admin/fabrics" || path === "/fabrics" || path === "/my-fabrics";
+        return path === "/tailor/fabrics" || path === "/fabrics" || path === "/my-fabrics";
       case "bookings":
-        return path === "/admin/bookings" || path === "/my-bookings" || path === "/book-stitch";
+        return path === "/admin/bookings" || path === "/tailor/bookings" || path === "/my-bookings" || path === "/book-stitch";
       case "trials":
-        return path === "/admin/trials" || path === "/my-trials" || path === "/schedule-trial";
+        return path === "/tailor/trials" || path === "/my-trials" || path === "/schedule-trial";
       case "orders":
-        return path === "/admin/orders" || path === "/my-orders";
+        return path === "/admin/orders" || path === "/tailor/orders" || path === "/my-orders";
       case "payments":
-        return path === "/admin/payments" || path === "/my-payments" || path === "/make-payment";
+        return path === "/tailor/payments" || path === "/my-payments" || path === "/make-payment";
       case "analytics":
-        return path === "/admin/reports";
+        return path === "/admin/reports" || path === "/tailor/reports";
       case "settings":
-        return path === "/profile";
+        return path === "/admin/profile" || path === "/profile";
       case "notifications":
-        return path === "/notifications" || path === "/admin/notifications";
+        return (
+          path === "/notifications" ||
+          path === "/tailor/notifications" ||
+          path === "/admin/notifications"
+        );
       default:
         return false;
     }
   }
 
-  const currentNav = NAV_ITEMS.find((item) => item.id === activeTab);
+  const navList = user?.role === "admin" ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+  const currentNav = navList.find((item) => item.id === activeTab);
+  const headerTitle = currentNav ? currentNav.label : "Dashboard";
 
   return (
     <div className="flex min-h-screen bg-[#F8F6F2]">
@@ -190,7 +235,7 @@ export default function DashboardLayout({ children, defaultTab = "dashboard" }) 
             </button>
             <div className="flex items-center gap-2">
               <span className="hidden font-serif text-lg font-bold text-espresso sm:inline">
-                {currentNav ? currentNav.label : "Dashboard"}
+                {headerTitle}
               </span>
             </div>
           </div>
@@ -222,7 +267,7 @@ export default function DashboardLayout({ children, defaultTab = "dashboard" }) 
               If a user clicks a tab that has no dedicated page (analytics for
               non-admin, customers for non-admin, settings), the URL won't
               change, so we must NOT render children — show ModuleView instead. */}
-          {(activeTab === "dashboard" || isDedicatedAdminPage) && tabMatchesPathname(activeTab, pathname) ? (
+          {(activeTab === "dashboard" || isDedicatedPage) && tabMatchesPathname(activeTab, pathname) ? (
             children
           ) : (
             <ModuleView tab={activeTab} user={user} />

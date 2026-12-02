@@ -32,6 +32,11 @@ const customerSchema = new mongoose.Schema(
       enum: ["active", "inactive"],
       default: "active",
     },
+    tailorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
   },
   { timestamps: true }
 );

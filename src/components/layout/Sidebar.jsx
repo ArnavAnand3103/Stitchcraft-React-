@@ -12,6 +12,8 @@ import {
   Bell,
   BarChart3,
   Settings,
+  Scissors,
+  UserCheck,
   ChevronDown,
   LogOut,
   X,
@@ -34,6 +36,17 @@ export const NAV_ITEMS = [
   { id: "orders", label: "Order Tracker", icon: PackageCheck, hasChevron: true },
   { id: "payments", label: "Payment Management", icon: CreditCard, hasChevron: true },
   { id: "notifications", label: "Notifications", icon: Bell, hasChevron: false },
+  { id: "analytics", label: "Reports & Analytics", icon: BarChart3, hasChevron: true },
+  { id: "settings", label: "Profile & Settings", icon: Settings, hasChevron: true },
+];
+
+export const ADMIN_NAV_ITEMS = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutGrid, hasChevron: false },
+  { id: "users", label: "User Management", icon: Users, hasChevron: true },
+  { id: "tailors", label: "Tailor Management", icon: Scissors, hasChevron: true },
+  { id: "approvals", label: "Tailor Approvals", icon: UserCheck, hasChevron: true },
+  { id: "bookings", label: "All Bookings", icon: CalendarCheck, hasChevron: true },
+  { id: "orders", label: "All Orders", icon: PackageCheck, hasChevron: true },
   { id: "analytics", label: "Reports & Analytics", icon: BarChart3, hasChevron: true },
   { id: "settings", label: "Profile & Settings", icon: Settings, hasChevron: true },
 ];
@@ -88,7 +101,7 @@ export default function Sidebar({
         </div>
 
         <nav className="space-y-1.5 px-3 py-4">
-          {NAV_ITEMS.map((item) => {
+          {(user?.role === "admin" ? ADMIN_NAV_ITEMS : NAV_ITEMS).map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
 

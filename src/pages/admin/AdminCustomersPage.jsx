@@ -68,7 +68,7 @@ export default function CustomerManagementPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       fetchStats();
       fetchCustomers(search);
 
@@ -110,7 +110,7 @@ export default function CustomerManagementPage() {
     }
   };
 
-  if (user && user.role !== "admin") {
+  if (user && user.role !== "tailor") {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -119,11 +119,11 @@ export default function CustomerManagementPage() {
               <ShieldAlert className="w-8 h-8 text-amber-500" />
             </div>
             <h2 className="font-serif text-2xl font-bold text-espresso mb-3">
-              Administrator Access Required
+              Tailor Access Required
             </h2>
             <p className="text-muted text-sm leading-relaxed">
-              Customer management is restricted to authorized Atelier Administrators.
-              Please sign in with an administrator account to manage the customer directory.
+              Customer management is restricted to approved Atelier Tailors.
+              Please sign in with an approved tailor account to manage the customer directory.
             </p>
           </div>
         </div>

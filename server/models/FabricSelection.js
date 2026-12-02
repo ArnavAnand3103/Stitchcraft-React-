@@ -14,6 +14,11 @@ const fabricSelectionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
     },
+    tailorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     fabricId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Fabric",
@@ -23,6 +28,15 @@ const fabricSelectionSchema = new mongoose.Schema(
       type: Number,
       required: [true, "Quantity in meters is required"],
       min: [0.1, "Quantity must be at least 0.1 meters"],
+    },
+    selectedColor: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    selectedColors: {
+      type: [String],
+      default: [],
     },
     pricePerMeter: {
       type: Number,

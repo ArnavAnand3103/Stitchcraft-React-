@@ -56,7 +56,7 @@ export default function CustomerDashboardPage() {
                 My Fitting & Body Measurements
               </h3>
               <p className="text-xs text-muted">
-                Save and update your garment measurements for custom tailor fittings. Updates are visible to the atelier administrator.
+                Save and update your garment measurements for custom tailor fittings. Updates are visible to the atelier tailor.
               </p>
             </div>
           </div>

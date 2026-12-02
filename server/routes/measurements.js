@@ -3,7 +3,7 @@ import connectDB from "../lib/db.js";
 import Measurement from "../models/Measurement.js";
 import Customer from "../models/Customer.js";
 import User from "../models/User.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import { requireAuth, requireTailor } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -24,14 +24,16 @@ const getOrCreateCustomerForUser = async (user) => {
 };
 
 // GET /api/measurements/stats
-router.get("/stats", requireAdmin, async (req, res) => {
+router.get("/stats", requireTailor, async (req, res) => {
   try {
     await connectDB();
-    const total = await Measurement.countDocuments();
-    const customerIds = await Measurement.distinct("customerId");
+    const scope = { $or: [{ tailorId: req.user._id }, { tailorId: null }] };
+    const total = await Measurement.countDocuments(scope);
+    const customerIds = await Measurement.distinct("customerId", scope);
     const totalCustomersMeasured = customerIds.length;
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const recentMeasurements = await Measurement.countDocuments({
+      ...scope,
       createdAt: { $gte: thirtyDaysAgo },
     });
 
@@ -61,7 +63,7 @@ router.post("/my", requireAuth, async (req, res) => {
   try {
     await connectDB();
     let targetUser = req.user;
-    if (req.user.role === "admin") {
+    if (req.user.role === "tailor" || req.user.role === "admin") {
       const customerUser = await User.findOne({ role: "customer" });
       if (customerUser) targetUser = customerUser;
     }
@@ -122,13 +124,13 @@ router.delete("/my/:id", requireAuth, async (req, res) => {
 });
 
 // GET /api/measurements
-router.get("/", requireAdmin, async (req, res) => {
+router.get("/", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const search = req.query.search || "";
     const garmentType = req.query.garmentType || "";
 
-    let query = {};
+    let query = { $or: [{ tailorId: req.user._id }, { tailorId: null }] };
     if (garmentType) query.garmentType = garmentType;
 
     let measurements = await Measurement.find(query)
@@ -150,7 +152,7 @@ router.get("/", requireAdmin, async (req, res) => {
 });
 
 // POST /api/measurements
-router.post("/", requireAdmin, async (req, res) => {
+router.post("/", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const { customerId, garmentType, ...rest } = req.body;
@@ -162,7 +164,12 @@ router.post("/", requireAdmin, async (req, res) => {
     const customer = await Customer.findById(customerId);
     if (!customer) return res.status(404).json({ message: "Customer not found" });
 
-    const measurement = await Measurement.create({ customerId, garmentType, ...rest });
+    const measurement = await Measurement.create({
+      customerId,
+      garmentType,
+      tailorId: req.user._id,
+      ...rest,
+    });
     const populated = await Measurement.findById(measurement._id).populate("customerId", "name email");
     return res.status(201).json({ measurement: populated, message: "Measurement created" });
   } catch (err) {
@@ -171,11 +178,14 @@ router.post("/", requireAdmin, async (req, res) => {
 });
 
 // GET /api/measurements/:id
-router.get("/:id", requireAdmin, async (req, res) => {
+router.get("/:id", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const measurement = await Measurement.findById(req.params.id).populate("customerId", "name email");
     if (!measurement) return res.status(404).json({ message: "Measurement not found" });
+    if (measurement.tailorId && String(measurement.tailorId) !== String(req.user._id)) {
+      return res.status(403).json({ message: "Forbidden: measurement belongs to another tailor" });
+    }
     return res.json({ measurement });
   } catch (err) {
     return res.status(400).json({ message: err.message || "Measurement not found" });
@@ -183,14 +193,20 @@ router.get("/:id", requireAdmin, async (req, res) => {
 });
 
 // PUT /api/measurements/:id
-router.put("/:id", requireAdmin, async (req, res) => {
+router.put("/:id", requireTailor, async (req, res) => {
   try {
     await connectDB();
-    const measurement = await Measurement.findByIdAndUpdate(req.params.id, req.body, {
+    const existing = await Measurement.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Measurement not found" });
+    if (existing.tailorId && String(existing.tailorId) !== String(req.user._id)) {
+      return res.status(403).json({ message: "Forbidden: measurement belongs to another tailor" });
+    }
+    const updateBody = { ...req.body };
+    if (!existing.tailorId) updateBody.tailorId = req.user._id;
+    const measurement = await Measurement.findByIdAndUpdate(req.params.id, updateBody, {
       new: true,
       runValidators: true,
     }).populate("customerId", "name email");
-    if (!measurement) return res.status(404).json({ message: "Measurement not found" });
     return res.json({ measurement, message: "Measurement updated" });
   } catch (err) {
     return res.status(400).json({ message: err.message || "Failed to update measurement" });
@@ -198,11 +214,15 @@ router.put("/:id", requireAdmin, async (req, res) => {
 });
 
 // DELETE /api/measurements/:id
-router.delete("/:id", requireAdmin, async (req, res) => {
+router.delete("/:id", requireTailor, async (req, res) => {
   try {
     await connectDB();
-    const measurement = await Measurement.findByIdAndDelete(req.params.id);
-    if (!measurement) return res.status(404).json({ message: "Measurement not found" });
+    const existing = await Measurement.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Measurement not found" });
+    if (existing.tailorId && String(existing.tailorId) !== String(req.user._id)) {
+      return res.status(403).json({ message: "Forbidden: measurement belongs to another tailor" });
+    }
+    await Measurement.findByIdAndDelete(req.params.id);
     return res.json({ message: "Measurement deleted" });
   } catch (err) {
     return res.status(400).json({ message: err.message || "Failed to delete measurement" });

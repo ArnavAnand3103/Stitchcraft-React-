@@ -18,8 +18,10 @@ router.get("/", requireAuth, async (req, res) => {
     const user = req.user;
     let orders;
 
-    if (user.role === "admin") {
-      orders = await Order.find()
+    if (user.role === "tailor") {
+      orders = await Order.find({
+        $or: [{ tailorId: user._id }, { tailorId: null }],
+      })
         .populate({
           path: "bookingId",
           populate: [
@@ -53,8 +55,8 @@ router.get("/", requireAuth, async (req, res) => {
 router.post("/", requireAuth, async (req, res) => {
   try {
     const user = req.user;
-    if (user.role === "admin") {
-      return res.status(403).json({ message: "Admins cannot create orders" });
+    if (user.role === "tailor" || user.role === "admin") {
+      return res.status(403).json({ message: "Only customers can create orders" });
     }
 
     await connectDB();
@@ -81,6 +83,7 @@ router.post("/", requireAuth, async (req, res) => {
     const order = await Order.create({
       customerId: user._id,
       bookingId,
+      tailorId: booking.tailorId || null,
       trialId: trial ? trial._id : null,
       orderStatus: "Order Placed",
       deliveryDate: booking.deliveryDate || null,
@@ -129,7 +132,11 @@ router.get("/:id", requireAuth, async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    if (req.user.role !== "admin" && String(order.customerId._id || order.customerId) !== String(req.user._id)) {
+    if (req.user.role === "tailor") {
+      if (order.tailorId && String(order.tailorId) !== String(req.user._id)) {
+        return res.status(403).json({ message: "Forbidden: order belongs to another tailor" });
+      }
+    } else if (String(order.customerId._id || order.customerId) !== String(req.user._id)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -142,19 +149,25 @@ router.get("/:id", requireAuth, async (req, res) => {
 // PUT /api/orders/:id
 router.put("/:id", requireAuth, async (req, res) => {
   try {
-    if (req.user.role !== "admin") {
-      return res.status(403).json({ message: "Only admin can update orders" });
+    if (req.user.role !== "tailor") {
+      return res.status(403).json({ message: "Only tailor can update orders" });
     }
 
     await connectDB();
     const freshUser = await User.findById(req.user._id);
-    if (!freshUser || freshUser.role !== "admin") {
+    if (!freshUser || freshUser.role !== "tailor") {
       return res.status(403).json({ message: "Forbidden" });
     }
 
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Order not found" });
+    }
+    if (order.tailorId && String(order.tailorId) !== String(req.user._id)) {
+      return res.status(403).json({ message: "Forbidden: order belongs to another tailor" });
+    }
+    if (!order.tailorId) {
+      order.tailorId = req.user._id;
     }
 
     const { orderStatus, deliveryDate, totalAmount } = req.body;

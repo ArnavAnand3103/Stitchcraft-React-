@@ -15,11 +15,13 @@ import {
   Minus,
   Sparkles,
   ArrowRight,
+  Palette,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import fabricService from "@/services/fabricService";
 import { getErrorMessage } from "@/services/api";
+import { PRESET_FABRIC_COLORS, getColorSwatchHex } from "@/utils/fabricColors";
 
 const CATEGORIES = ["All", "Cotton", "Silk", "Linen", "Denim", "Polyester", "Other"];
 const DEFAULT_IMAGE =
@@ -38,6 +40,10 @@ export default function FabricCatalog() {
 
   // Modal states for View Details / Select
   const [activeFabric, setActiveFabric] = useState(null);
+  const [chosenColors, setChosenColors] = useState([]);
+  const [customColorName, setCustomColorName] = useState("");
+  const [customColorHex, setCustomColorHex] = useState("#B89A68");
+  const [customHexLookup, setCustomHexLookup] = useState({});
   const [quantity, setQuantity] = useState(2.0);
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -89,10 +95,49 @@ export default function FabricCatalog() {
   // Open modal
   const handleOpenDetails = (fabric, defaultQty = 2.0) => {
     setActiveFabric(fabric);
+    const defaultCol = fabric.color ? String(fabric.color).trim() : "";
+    setChosenColors(defaultCol ? [defaultCol] : []);
+    setCustomColorName("");
+    setCustomColorHex("#B89A68");
     // If available stock is less than 2, set to min(available, 1)
     const initialQty = fabric.availableQuantity < 2 ? Math.min(fabric.availableQuantity, 1) : defaultQty;
     setQuantity(initialQty > 0 ? initialQty : 1);
     setNotes("");
+  };
+
+  // Toggle preset or existing color in multi-select list
+  const toggleColorChoice = (colorName) => {
+    const trimmed = String(colorName || "").trim();
+    if (!trimmed) return;
+    setChosenColors((prev) => {
+      const exists = prev.some((c) => c.toLowerCase() === trimmed.toLowerCase());
+      if (exists) {
+        return prev.filter((c) => c.toLowerCase() !== trimmed.toLowerCase());
+      }
+      return [...prev, trimmed];
+    });
+  };
+
+  // Add custom color from palette picker or text input
+  const handleAddCustomColor = () => {
+    const label = customColorName.trim() || customColorHex.toUpperCase();
+    if (!label) return;
+    const exists = chosenColors.some((c) => c.toLowerCase() === label.toLowerCase());
+    if (exists) {
+      toast.error(`${label} is already selected`);
+      return;
+    }
+    setCustomHexLookup((prev) => ({
+      ...prev,
+      [label.toLowerCase()]: customColorHex,
+    }));
+    setChosenColors((prev) => [...prev, label]);
+    setCustomColorName("");
+  };
+
+  const resolveColorHex = (colorName) => {
+    const key = String(colorName || "").trim().toLowerCase();
+    return customHexLookup[key] || getColorSwatchHex(colorName);
   };
 
   // Quantity controls
@@ -121,6 +166,10 @@ export default function FabricCatalog() {
   // Confirm selection
   const handleConfirmSelection = async () => {
     if (!activeFabric) return;
+    if (chosenColors.length === 0) {
+      toast.error("Please choose at least one color for this fabric");
+      return;
+    }
     if (quantity <= 0) {
       toast.error("Please select a quantity greater than 0");
       return;
@@ -135,9 +184,13 @@ export default function FabricCatalog() {
       await fabricService.createSelection({
         fabricId: activeFabric._id,
         quantity,
+        selectedColors: chosenColors,
+        selectedColor: chosenColors.join(", "),
         notes,
       });
-      toast.success(`${activeFabric.name} (${quantity}m) added to your selected fabrics!`);
+      toast.success(
+        `${activeFabric.name} — ${chosenColors.join(", ")} (${quantity}m) added to your selected fabrics!`
+      );
       setActiveFabric(null);
       fetchMyCount();
     } catch (err) {
@@ -318,7 +371,7 @@ export default function FabricCatalog() {
                     <div className="flex items-center gap-2 mb-2">
                       <span
                         className="h-3 w-3 rounded-full border border-line shadow-xs flex-shrink-0"
-                        style={{ backgroundColor: fabric.color?.toLowerCase() || "#B89A68" }}
+                        style={{ backgroundColor: getColorSwatchHex(fabric.color) }}
                       />
                       <span className="text-xs font-medium text-muted">{fabric.color}</span>
                     </div>
@@ -424,10 +477,133 @@ export default function FabricCatalog() {
                     </span>
                   </div>
                   <div className="col-span-2 sm:col-span-1 rounded-xl border border-line bg-ivory/50 p-3 text-center">
-                    <span className="text-xs text-muted block">Color Weave</span>
-                    <span className="font-serif text-lg font-bold text-espresso">
-                      {activeFabric.color}
+                    <span className="text-xs text-muted block">Chosen Color(s)</span>
+                    <span className="font-serif text-sm font-bold text-espresso line-clamp-2">
+                      {chosenColors.length > 0 ? chosenColors.join(", ") : "Select below"}
                     </span>
+                  </div>
+                </div>
+
+                {/* Color Palette & Multi-Color Selection */}
+                <div className="rounded-2xl border border-line bg-ivory/40 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Palette size={15} className="text-champagne" />
+                      <h4 className="text-sm font-semibold text-espresso">
+                        Choose Fabric Color(s)
+                      </h4>
+                    </div>
+                    <span className="text-[11px] font-medium text-muted">
+                      Select one or multiple shades
+                    </span>
+                  </div>
+
+                  {/* Selected Color Chips */}
+                  {chosenColors.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {chosenColors.map((col) => (
+                        <span
+                          key={col}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-champagne bg-white px-2.5 py-1 text-xs font-semibold text-espresso shadow-xs"
+                        >
+                          <span
+                            className="h-3 w-3 rounded-full border border-line shrink-0"
+                            style={{ backgroundColor: resolveColorHex(col) }}
+                          />
+                          <span>{col}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleColorChoice(col)}
+                            title={`Remove ${col}`}
+                            className="text-muted hover:text-red-600 transition-colors"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Preset Swatch Palette */}
+                  <div className="flex flex-wrap gap-2">
+                    {(() => {
+                      const fabricDefault = activeFabric.color?.trim();
+                      const palette = [
+                        ...(fabricDefault &&
+                        !PRESET_FABRIC_COLORS.some(
+                          (p) => p.name.toLowerCase() === fabricDefault.toLowerCase()
+                        )
+                          ? [{ name: fabricDefault, hex: getColorSwatchHex(fabricDefault) }]
+                          : []),
+                        ...PRESET_FABRIC_COLORS.filter(
+                          (p) => p.name !== "Jet Black"
+                        ),
+                      ];
+
+                      return palette.map((swatch) => {
+                        const isSelected = chosenColors.some(
+                          (c) => c.toLowerCase() === swatch.name.toLowerCase()
+                        );
+                        return (
+                          <button
+                            key={swatch.name}
+                            type="button"
+                            onClick={() => toggleColorChoice(swatch.name)}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all ${
+                              isSelected
+                                ? "border-champagne bg-champagne/15 text-espresso ring-1 ring-champagne"
+                                : "border-line bg-white text-muted hover:border-champagne/60 hover:text-espresso"
+                            }`}
+                          >
+                            <span
+                              className="h-3.5 w-3.5 rounded-full border border-line shrink-0"
+                              style={{ backgroundColor: swatch.hex }}
+                            />
+                            <span>{swatch.name}</span>
+                            {isSelected && <Check size={11} className="text-champagne" />}
+                          </button>
+                        );
+                      });
+                    })()}
+                  </div>
+
+                  {/* Custom Color Picker Palette */}
+                  <div className="flex flex-col sm:flex-row gap-2 pt-1 border-t border-line/70">
+                    <label
+                      className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-espresso cursor-pointer hover:border-champagne"
+                      title="Pick custom color shade"
+                    >
+                      <input
+                        type="color"
+                        value={customColorHex}
+                        onChange={(e) => setCustomColorHex(e.target.value)}
+                        className="h-5 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <span className="text-[11px] text-muted uppercase font-mono">
+                        {customColorHex}
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      value={customColorName}
+                      onChange={(e) => setCustomColorName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCustomColor();
+                        }
+                      }}
+                      placeholder="Custom color name (e.g. Sage Green)"
+                      className="flex-1 rounded-xl border border-line bg-white px-3.5 py-2 text-xs text-espresso focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomColor}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl bg-espresso px-3.5 py-2 text-xs font-semibold text-white hover:bg-espresso/90 transition-colors"
+                    >
+                      <Plus size={13} />
+                      <span>Add Color</span>
+                    </button>
                   </div>
                 </div>
 

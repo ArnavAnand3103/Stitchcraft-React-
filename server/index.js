@@ -10,6 +10,7 @@ import connectDB from "./lib/db.js";
 import { runInitialSeed } from "./lib/seed.js";
 
 import authRoutes from "./routes/auth.js";
+import adminRoutes from "./routes/adminRoutes.js";
 import bookingsRoutes from "./routes/bookings.js";
 import customersRoutes from "./routes/customers.js";
 import fabricsRoutes from "./routes/fabrics.js";
@@ -20,6 +21,7 @@ import ordersRoutes from "./routes/orders.js";
 import paymentsRoutes from "./routes/payments.js";
 import profileRoutes from "./routes/profile.js";
 import reportsRoutes from "./routes/reports.js";
+import tailorsRoutes from "./routes/tailors.js";
 import trialsRoutes from "./routes/trials.js";
 
 dotenv.config();
@@ -43,6 +45,7 @@ app.use(cookieParser());
 // API Routes (mounted under both /api/... and /... for maximum compatibility)
 const routes = [
   ["/auth", authRoutes],
+  ["/admin", adminRoutes],
   ["/bookings", bookingsRoutes],
   ["/customers", customersRoutes],
   ["/fabrics", fabricsRoutes],
@@ -53,6 +56,7 @@ const routes = [
   ["/payments", paymentsRoutes],
   ["/profile", profileRoutes],
   ["/reports", reportsRoutes],
+  ["/tailors", tailorsRoutes],
   ["/trials", trialsRoutes],
 ];
 

@@ -1,15 +1,28 @@
 import express from "express";
 import mongoose from "mongoose";
+import crypto from "crypto";
+import Razorpay from "razorpay";
 import connectDB from "../lib/db.js";
 import Payment, { PAYMENT_STATUSES, PAYMENT_METHODS } from "../models/Payment.js";
 import Order from "../models/Order.js";
 import User from "../models/User.js";
 import "../models/Booking.js";
 import "../models/Fabric.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
-import createNotification, { getAdminUserId } from "../lib/createNotification.js";
+import { requireAuth, requireTailor } from "../middleware/auth.js";
+import createNotification, { notifyTailors } from "../lib/createNotification.js";
 
 const router = express.Router();
+
+function getRazorpayConfig() {
+  const keyId = process.env.RAZORPAY_KEY_ID?.trim();
+  const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+  if (!keyId || !keySecret) return null;
+  return {
+    keyId,
+    keySecret,
+    client: new Razorpay({ key_id: keyId, key_secret: keySecret }),
+  };
+}
 
 async function getTotalPaid(orderId) {
   const result = await Payment.aggregate([
@@ -24,8 +37,8 @@ async function getTotalPaid(orderId) {
   return result[0]?.totalPaid || 0;
 }
 
-// GET /api/payments/stats — admin only
-router.get("/stats", requireAdmin, async (req, res) => {
+// GET /api/payments/stats — tailor only
+router.get("/stats", requireTailor, async (req, res) => {
   try {
     await connectDB();
     const revenueAgg = await Payment.aggregate([
@@ -82,7 +95,7 @@ router.get("/", requireAuth, async (req, res) => {
     const user = req.user;
     let payments;
 
-    if (user.role === "admin") {
+    if (user.role === "tailor") {
       payments = await Payment.find()
         .populate("customerId", "name email phone")
         .populate({
@@ -150,8 +163,8 @@ router.get("/", requireAuth, async (req, res) => {
 router.post("/", requireAuth, async (req, res) => {
   try {
     const user = req.user;
-    if (user.role === "admin") {
-      return res.status(403).json({ message: "Admins cannot submit payment records" });
+    if (user.role === "tailor" || user.role === "admin") {
+      return res.status(403).json({ message: "Only customers can submit payment records" });
     }
 
     await connectDB();
@@ -225,21 +238,221 @@ router.post("/", requireAuth, async (req, res) => {
       relatedId: payment._id,
     });
 
-    // Notify admin
-    const adminId = await getAdminUserId();
-    if (adminId) {
-      await createNotification({
-        userId: adminId,
-        title: "New Payment Logged",
-        message: `${user.name} recorded a payment of ₹${numAmount.toLocaleString()} via ${paymentMethod} for Order #${orderId.toString().slice(-6).toUpperCase()}.`,
-        type: "Payment",
-        relatedId: payment._id,
-      });
-    }
+    // Notify approved tailors
+    await notifyTailors({
+      title: "New Payment Logged",
+      message: `${user.name} recorded a payment of ₹${numAmount.toLocaleString()} via ${paymentMethod} for Order #${orderId.toString().slice(-6).toUpperCase()}.`,
+      type: "Payment",
+      relatedId: payment._id,
+    });
 
     return res.status(201).json({ payment: obj, message: "Payment recorded successfully" });
   } catch (err) {
     return res.status(500).json({ message: err.message || "Failed to record payment" });
+  }
+});
+
+// POST /api/payments/razorpay/order — create a Razorpay Test/Live order for an existing StitchCraft order
+router.post("/razorpay/order", requireAuth, async (req, res) => {
+  try {
+    const user = req.user;
+    if (user.role === "tailor" || user.role === "admin") {
+      return res.status(403).json({ message: "Only customers can initiate online payments" });
+    }
+
+    const rzpConfig = getRazorpayConfig();
+    if (!rzpConfig) {
+      return res.status(500).json({ message: "Razorpay keys are not configured on the server" });
+    }
+
+    await connectDB();
+    const { orderId, amount } = req.body;
+    if (!orderId) {
+      return res.status(400).json({ message: "Order is required" });
+    }
+
+    const numAmount = Number(amount);
+    if (!numAmount || isNaN(numAmount) || numAmount < 1) {
+      return res.status(400).json({ message: "Minimum online payment amount is ₹1" });
+    }
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    if (String(order.customerId) !== String(user._id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const totalPaid = await getTotalPaid(orderId);
+    const orderTotal = order.totalAmount || 0;
+    if (orderTotal > 0) {
+      const remaining = Math.max(0, orderTotal - totalPaid);
+      if (numAmount > remaining) {
+        return res.status(400).json({
+          message: `Amount (₹${numAmount.toLocaleString()}) exceeds the remaining balance (₹${remaining.toLocaleString()}).`,
+        });
+      }
+    }
+
+    const amountInPaise = Math.round(numAmount * 100);
+    const razorpayOrder = await rzpConfig.client.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: `sc_${String(order._id).slice(-12)}_${Date.now().toString().slice(-6)}`,
+      notes: {
+        orderId: String(order._id),
+        customerId: String(user._id),
+      },
+    });
+
+    return res.status(201).json({
+      razorpayOrder,
+      keyId: rzpConfig.keyId,
+      amount: numAmount,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: err?.error?.description || err.message || "Failed to initialize Razorpay order",
+    });
+  }
+});
+
+// POST /api/payments/razorpay/verify — verify Razorpay signature and record payment
+router.post("/razorpay/verify", requireAuth, async (req, res) => {
+  try {
+    const user = req.user;
+    if (user.role === "tailor" || user.role === "admin") {
+      return res.status(403).json({ message: "Only customers can verify payments" });
+    }
+
+    const rzpConfig = getRazorpayConfig();
+    if (!rzpConfig) {
+      return res.status(500).json({ message: "Razorpay keys are not configured on the server" });
+    }
+
+    const {
+      orderId,
+      amount,
+      note,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+    } = req.body;
+
+    if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ message: "Missing Razorpay payment verification parameters" });
+    }
+
+    const expectedSignature = crypto
+      .createHmac("sha256", rzpConfig.keySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest("hex");
+
+    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+    const expectedBuf = Buffer.from(expectedSignature, "utf8");
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      return res.status(400).json({ message: "Invalid Razorpay payment signature" });
+    }
+
+    await connectDB();
+
+    // Idempotency guard so duplicate callbacks never double-record
+    const existing = await Payment.findOne({ razorpayPaymentId: razorpay_payment_id })
+      .populate("customerId", "name email phone")
+      .populate({
+        path: "orderId",
+        select: "totalAmount orderStatus bookingId",
+        populate: {
+          path: "bookingId",
+          select: "garmentType fabricId",
+          populate: { path: "fabricId", select: "name" },
+        },
+      });
+    if (existing) {
+      return res.json({ payment: existing, message: "Payment already verified" });
+    }
+
+    const numAmount = Number(amount);
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+      return res.status(400).json({ message: "Amount must be greater than zero" });
+    }
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    if (String(order.customerId) !== String(user._id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const totalPaid = await getTotalPaid(orderId);
+    const orderTotal = order.totalAmount || 0;
+    if (orderTotal > 0) {
+      const remaining = Math.max(0, orderTotal - totalPaid);
+      if (numAmount > remaining) {
+        return res.status(400).json({
+          message: `Amount (₹${numAmount.toLocaleString()}) exceeds the remaining balance (₹${remaining.toLocaleString()}).`,
+        });
+      }
+    }
+
+    const finalNote = note && String(note).trim()
+      ? `${String(note).trim()} (Razorpay ID: ${razorpay_payment_id})`
+      : `Razorpay Payment ID: ${razorpay_payment_id}`;
+
+    const payment = await Payment.create({
+      customerId: user._id,
+      orderId,
+      amount: numAmount,
+      paymentMethod: "Razorpay",
+      paymentStatus: "Successful",
+      paymentDate: new Date(),
+      note: finalNote,
+      gateway: "razorpay",
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+    });
+
+    const populated = await Payment.findById(payment._id)
+      .populate("customerId", "name email phone")
+      .populate({
+        path: "orderId",
+        select: "totalAmount orderStatus bookingId",
+        populate: {
+          path: "bookingId",
+          select: "garmentType fabricId",
+          populate: { path: "fabricId", select: "name" },
+        },
+      });
+
+    const newTotalPaid = totalPaid + numAmount;
+    const obj = populated.toObject();
+    obj.paidAmount = newTotalPaid;
+    obj.remainingAmount = Math.max(0, orderTotal - newTotalPaid);
+
+    await createNotification({
+      userId: user._id,
+      title: "Razorpay Payment Successful",
+      message: `Your Razorpay payment of ₹${numAmount.toLocaleString()} for Order #${orderId.toString().slice(-6).toUpperCase()} was verified successfully.`,
+      type: "Payment",
+      relatedId: payment._id,
+    });
+
+    await notifyTailors({
+      title: "New Razorpay Payment Received",
+      message: `${user.name} completed a Razorpay payment of ₹${numAmount.toLocaleString()} for Order #${orderId.toString().slice(-6).toUpperCase()}.`,
+      type: "Payment",
+      relatedId: payment._id,
+    });
+
+    return res.status(201).json({
+      payment: obj,
+      message: "Razorpay payment verified and recorded successfully",
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || "Failed to verify Razorpay payment" });
   }
 });
 
@@ -263,7 +476,7 @@ router.get("/:id", requireAuth, async (req, res) => {
       return res.status(404).json({ message: "Payment not found" });
     }
 
-    if (req.user.role !== "admin" && String(payment.customerId._id || payment.customerId) !== String(req.user._id)) {
+    if (req.user.role !== "tailor" && String(payment.customerId._id || payment.customerId) !== String(req.user._id)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -284,8 +497,8 @@ router.get("/:id", requireAuth, async (req, res) => {
 // PUT /api/payments/:id
 router.put("/:id", requireAuth, async (req, res) => {
   try {
-    if (req.user.role !== "admin") {
-      return res.status(403).json({ message: "Only admin can update payments" });
+    if (req.user.role !== "tailor") {
+      return res.status(403).json({ message: "Only tailor can update payments" });
     }
 
     await connectDB();

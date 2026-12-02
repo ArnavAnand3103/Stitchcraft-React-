@@ -6,31 +6,11 @@ import toast from "react-hot-toast";
 import customerService from "@/services/customerService";
 import measurementService from "@/services/measurementService";
 import { getErrorMessage } from "@/services/api";
-
-const GARMENT_OPTIONS = [
-  "Shirt",
-  "T-Shirt",
-  "Trouser",
-  "Jeans",
-  "Kurta",
-  "Suit",
-  "Blouse",
-  "Dress",
-  "Other",
-];
-
-const MEASUREMENT_INPUTS = [
-  { key: "chest", label: "Chest (cm)", placeholder: "e.g. 96" },
-  { key: "waist", label: "Waist (cm)", placeholder: "e.g. 82" },
-  { key: "hip", label: "Hip (cm)", placeholder: "e.g. 98" },
-  { key: "shoulder", label: "Shoulder (cm)", placeholder: "e.g. 45" },
-  { key: "neck", label: "Neck (cm)", placeholder: "e.g. 39" },
-  { key: "sleeveLength", label: "Sleeve Length (cm)", placeholder: "e.g. 62" },
-  { key: "armLength", label: "Arm Length (cm)", placeholder: "e.g. 58" },
-  { key: "shirtLength", label: "Shirt Length (cm)", placeholder: "e.g. 74" },
-  { key: "trouserLength", label: "Trouser Length (cm)", placeholder: "e.g. 102" },
-  { key: "inseam", label: "Inseam (cm)", placeholder: "e.g. 78" },
-];
+import {
+  GARMENT_TYPES,
+  ALL_MEASUREMENT_FIELDS,
+  getFieldsForGarment,
+} from "@/utils/garmentMeasurements";
 
 export default function MeasurementForm({
   isOpen,
@@ -123,6 +103,8 @@ export default function MeasurementForm({
 
   if (!isOpen) return null;
 
+  const activeFields = getFieldsForGarment(formData.garmentType);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -140,7 +122,7 @@ export default function MeasurementForm({
       newErrors.garmentType = "Please select a garment type";
     }
 
-    MEASUREMENT_INPUTS.forEach(({ key, label }) => {
+    activeFields.forEach(({ key, label }) => {
       const val = formData[key];
       if (val !== "" && val !== null && val !== undefined) {
         const num = Number(val);
@@ -167,7 +149,12 @@ export default function MeasurementForm({
         notes: formData.notes.trim(),
       };
 
-      MEASUREMENT_INPUTS.forEach(({ key }) => {
+      const activeKeySet = new Set(activeFields.map((f) => f.key));
+      ALL_MEASUREMENT_FIELDS.forEach(({ key }) => {
+        if (!activeKeySet.has(key)) {
+          payload[key] = null;
+          return;
+        }
         const val = formData[key];
         payload[key] = val !== "" && val !== null ? Number(val) : null;
       });
@@ -268,7 +255,7 @@ export default function MeasurementForm({
                   errors.garmentType ? "border-rose-400" : "border-line"
                 }`}
               >
-                {GARMENT_OPTIONS.map((g) => (
+                {GARMENT_TYPES.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
@@ -283,18 +270,26 @@ export default function MeasurementForm({
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Fitting Dimensions
+                Fitting Dimensions ({formData.garmentType || "Select Garment"})
               </span>
               <span className="text-[11px] font-medium text-champagne">
                 All measurements in centimeters (cm)
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {MEASUREMENT_INPUTS.map(({ key, label, placeholder }) => (
+            <div
+              className={`grid grid-cols-2 gap-3 ${
+                activeFields.length <= 4
+                  ? "sm:grid-cols-4"
+                  : activeFields.length <= 6
+                  ? "sm:grid-cols-3"
+                  : "sm:grid-cols-5"
+              }`}
+            >
+              {activeFields.map(({ key, label, placeholder }) => (
                 <div key={key}>
                   <label className="block text-[11px] font-medium text-muted truncate">
-                    {label}
+                    {label} (cm)
                   </label>
                   <input
                     type="number"

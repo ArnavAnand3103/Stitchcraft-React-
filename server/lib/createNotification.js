@@ -26,3 +26,28 @@ export async function getAdminUserId() {
     return null;
   }
 }
+
+export async function getTailorUserIds() {
+  try {
+    await connectDB();
+    const tailors = await User.find({ role: "tailor", approvalStatus: "approved" })
+      .select("_id")
+      .lean();
+    return tailors.map((t) => t._id);
+  } catch {
+    return [];
+  }
+}
+
+export async function notifyTailors({ title, message, type = "General", relatedId = null }) {
+  try {
+    const tailorIds = await getTailorUserIds();
+    await Promise.all(
+      tailorIds.map((userId) =>
+        createNotification({ userId, title, message, type, relatedId })
+      )
+    );
+  } catch (err) {
+    console.error("[notifyTailors] failed:", err?.message || err);
+  }
+}

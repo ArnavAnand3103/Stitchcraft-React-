@@ -14,24 +14,12 @@ import {
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import api, { getErrorMessage } from "@/services/api";
-
-const GARMENT_TYPES = [
-  "Shirt", "T-Shirt", "Trouser", "Jeans",
-  "Kurta", "Suit", "Blouse", "Dress", "Other",
-];
-
-const MEASUREMENT_FIELDS = [
-  { key: "chest",         label: "Chest" },
-  { key: "waist",         label: "Waist" },
-  { key: "hip",           label: "Hip" },
-  { key: "shoulder",      label: "Shoulder" },
-  { key: "neck",          label: "Neck" },
-  { key: "sleeveLength",  label: "Sleeve Length" },
-  { key: "armLength",     label: "Arm Length" },
-  { key: "shirtLength",   label: "Shirt Length" },
-  { key: "trouserLength", label: "Trouser Length" },
-  { key: "inseam",        label: "Inseam" },
-];
+import {
+  GARMENT_TYPES,
+  ALL_MEASUREMENT_FIELDS,
+  getFieldsForGarment,
+  getDisplayFieldsForMeasurement,
+} from "@/utils/garmentMeasurements";
 
 const emptyForm = () => ({
   garmentType: "Shirt",
@@ -101,6 +89,8 @@ export default function MyMeasurementsPage() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
+  const activeFields = getFieldsForGarment(form.garmentType);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.garmentType) {
@@ -113,7 +103,12 @@ export default function MyMeasurementsPage() {
       notes: form.notes,
       measurementDate: form.measurementDate,
     };
-    for (const { key } of MEASUREMENT_FIELDS) {
+    const activeKeySet = new Set(activeFields.map((f) => f.key));
+    for (const { key } of ALL_MEASUREMENT_FIELDS) {
+      if (!activeKeySet.has(key)) {
+        payload[key] = null;
+        continue;
+      }
       if (form[key] !== "" && form[key] !== null) {
         const num = Number(form[key]);
         if (isNaN(num) || num < 0) {
@@ -121,6 +116,8 @@ export default function MyMeasurementsPage() {
           return;
         }
         payload[key] = num;
+      } else {
+        payload[key] = null;
       }
     }
 
@@ -236,11 +233,12 @@ export default function MyMeasurementsPage() {
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-1 text-xs text-[#898078]">
-                  {MEASUREMENT_FIELDS.filter((f) => rec[f.key] !== null && rec[f.key] !== undefined)
+                  {getDisplayFieldsForMeasurement(rec)
+                    .filter((f) => f.value !== null && f.value !== undefined)
                     .slice(0, 4)
                     .map((f) => (
                       <span key={f.key}>
-                        <strong>{f.label}:</strong> {rec[f.key]} cm
+                        <strong>{f.label}:</strong> {f.value} cm
                       </span>
                     ))}
                 </div>
@@ -306,25 +304,36 @@ export default function MyMeasurementsPage() {
 
               <div>
                 <p className="text-sm font-semibold text-[#29221F] mb-3">
-                  Body Measurements <span className="text-xs font-normal text-[#898078]">(all values in cm — leave blank if not applicable)</span>
+                  Body Measurements{" "}
+                  <span className="text-xs font-normal text-[#898078]">
+                    (all values in cm — leave blank if not applicable)
+                  </span>
                 </p>
-                <div className="grid grid-cols-2 gap-3">
-                  {MEASUREMENT_FIELDS.map(({ key, label }) => (
-                    <div key={key}>
-                      <label className="block text-xs font-medium text-[#898078] mb-1">{label} (cm)</label>
-                      <input
-                        type="number"
-                        name={key}
-                        value={form[key]}
-                        onChange={handleChange}
-                        min="0"
-                        step="0.1"
-                        placeholder="e.g. 90"
-                        className="w-full rounded-xl border border-[#EAE5DE] bg-[#F8F6F2] px-4 py-2.5 text-sm text-[#29221F] focus:border-[#B89A68] focus:outline-none focus:ring-2 focus:ring-[#B89A68]/20"
-                      />
-                    </div>
-                  ))}
-                </div>
+                {activeFields.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#EAE5DE] bg-[#F8F6F2] p-4 text-center text-xs text-[#898078]">
+                    Select a garment type above to display relevant measurement fields.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {activeFields.map(({ key, label, placeholder }) => (
+                      <div key={key}>
+                        <label className="block text-xs font-medium text-[#898078] mb-1">
+                          {label} (cm)
+                        </label>
+                        <input
+                          type="number"
+                          name={key}
+                          value={form[key]}
+                          onChange={handleChange}
+                          min="0"
+                          step="0.1"
+                          placeholder={placeholder || "e.g. 90"}
+                          className="w-full rounded-xl border border-[#EAE5DE] bg-[#F8F6F2] px-4 py-2.5 text-sm text-[#29221F] focus:border-[#B89A68] focus:outline-none focus:ring-2 focus:ring-[#B89A68]/20"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -387,15 +396,15 @@ export default function MyMeasurementsPage() {
             </div>
             <div className="p-6">
               <div className="grid grid-cols-2 gap-3">
-                {MEASUREMENT_FIELDS.map(({ key, label }) =>
-                  viewing[key] !== null && viewing[key] !== undefined ? (
+                {getDisplayFieldsForMeasurement(viewing).map(({ key, label, value }) =>
+                  value !== null && value !== undefined ? (
                     <div
                       key={key}
                       className="rounded-xl border border-[#EAE5DE] bg-[#F8F6F2] p-3 text-center"
                     >
                       <p className="text-xs text-[#898078]">{label}</p>
                       <p className="mt-1 text-lg font-bold text-[#29221F]">
-                        {viewing[key]} <span className="text-xs font-normal text-[#898078]">cm</span>
+                        {value} <span className="text-xs font-normal text-[#898078]">cm</span>
                       </p>
                     </div>
                   ) : null

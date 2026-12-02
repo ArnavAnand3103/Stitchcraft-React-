@@ -8,6 +8,11 @@ const measurementSchema = new mongoose.Schema(
       ref: "Customer",
       required: [true, "Customer is required"],
     },
+    tailorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     garmentType: {
       type: String,
       required: [true, "Garment type is required"],
@@ -18,7 +23,6 @@ const measurementSchema = new mongoose.Schema(
         "Jeans",
         "Kurta",
         "Suit",
-        "Blouse",
         "Dress",
         "Other",
       ],

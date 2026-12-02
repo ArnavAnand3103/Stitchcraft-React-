@@ -26,8 +26,16 @@ import MakePaymentPage from "./pages/MakePaymentPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
 
-// Admin Pages
-import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
+// Admin & Tailor Pages
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import TailorManagement from "./pages/admin/TailorManagement";
+import TailorApprovals from "./pages/admin/TailorApprovals";
+import TailorWorkspace from "./pages/admin/TailorWorkspace";
+import UserManagement from "./pages/admin/UserManagement";
+import AdminBookings from "./pages/admin/AdminBookings";
+import AdminOrders from "./pages/admin/AdminOrders";
+
+import TailorDashboardPage from "./pages/tailor/TailorDashboardPage";
 import AdminBookingsPage from "./pages/admin/AdminBookingsPage";
 import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
 import AdminFabricsPage from "./pages/admin/AdminFabricsPage";
@@ -37,6 +45,13 @@ import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
 import AdminPaymentsPage from "./pages/admin/AdminPaymentsPage";
 import AdminReportsPage from "./pages/admin/AdminReportsPage";
 import AdminTrialsPage from "./pages/admin/AdminTrialsPage";
+
+function getHomePath(user) {
+  if (!user) return "/login";
+  if (user.role === "admin") return "/admin/dashboard";
+  if (user.role === "tailor") return "/tailor";
+  return "/dashboard";
+}
 
 // Auth Guards
 function PublicRoute({ children }) {
@@ -49,7 +64,7 @@ function PublicRoute({ children }) {
     );
   }
   if (user) {
-    return <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />;
+    return <Navigate to={getHomePath(user)} replace />;
   }
   return children;
 }
@@ -66,8 +81,26 @@ function ProtectedCustomerRoute({ children }) {
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-  if (user.role === "admin") {
-    return <Navigate to="/admin" replace />;
+  if (user.role !== "customer") {
+    return <Navigate to={getHomePath(user)} replace />;
+  }
+  return children;
+}
+
+function ProtectedTailorRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-ivory">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== "tailor") {
+    return <Navigate to={getHomePath(user)} replace />;
   }
   return children;
 }
@@ -85,7 +118,7 @@ function ProtectedAdminRoute({ children }) {
     return <Navigate to="/login" replace />;
   }
   if (user.role !== "admin") {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getHomePath(user)} replace />;
   }
   return children;
 }
@@ -136,17 +169,30 @@ export default function App() {
           <Route path="/notifications" element={<ProtectedSharedRoute><NotificationsPage /></ProtectedSharedRoute>} />
           <Route path="/profile" element={<ProtectedSharedRoute><ProfilePage /></ProtectedSharedRoute>} />
 
+          {/* Tailor Protected Routes */}
+          <Route path="/tailor" element={<ProtectedTailorRoute><TailorDashboardPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/bookings" element={<ProtectedTailorRoute><AdminBookingsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/customers" element={<ProtectedTailorRoute><AdminCustomersPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/fabrics" element={<ProtectedTailorRoute><AdminFabricsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/measurements" element={<ProtectedTailorRoute><AdminMeasurementsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/notifications" element={<ProtectedTailorRoute><AdminNotificationsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/orders" element={<ProtectedTailorRoute><AdminOrdersPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/payments" element={<ProtectedTailorRoute><AdminPaymentsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/reports" element={<ProtectedTailorRoute><AdminReportsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/trials" element={<ProtectedTailorRoute><AdminTrialsPage /></ProtectedTailorRoute>} />
+
           {/* Admin Protected Routes */}
-          <Route path="/admin" element={<ProtectedAdminRoute><AdminDashboardPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/bookings" element={<ProtectedAdminRoute><AdminBookingsPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/customers" element={<ProtectedAdminRoute><AdminCustomersPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/fabrics" element={<ProtectedAdminRoute><AdminFabricsPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/measurements" element={<ProtectedAdminRoute><AdminMeasurementsPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/notifications" element={<ProtectedAdminRoute><AdminNotificationsPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/orders" element={<ProtectedAdminRoute><AdminOrdersPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/payments" element={<ProtectedAdminRoute><AdminPaymentsPage /></ProtectedAdminRoute>} />
+          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin/dashboard" element={<ProtectedAdminRoute><AdminDashboard /></ProtectedAdminRoute>} />
+          <Route path="/admin/users" element={<ProtectedAdminRoute><UserManagement /></ProtectedAdminRoute>} />
+          <Route path="/admin/tailors" element={<ProtectedAdminRoute><TailorManagement /></ProtectedAdminRoute>} />
+          <Route path="/admin/tailors/:id/workspace" element={<ProtectedAdminRoute><TailorWorkspace /></ProtectedAdminRoute>} />
+          <Route path="/admin/approvals" element={<ProtectedAdminRoute><TailorApprovals /></ProtectedAdminRoute>} />
+          <Route path="/admin/bookings" element={<ProtectedAdminRoute><AdminBookings /></ProtectedAdminRoute>} />
+          <Route path="/admin/orders" element={<ProtectedAdminRoute><AdminOrders /></ProtectedAdminRoute>} />
           <Route path="/admin/reports" element={<ProtectedAdminRoute><AdminReportsPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/trials" element={<ProtectedAdminRoute><AdminTrialsPage /></ProtectedAdminRoute>} />
+          <Route path="/admin/profile" element={<ProtectedAdminRoute><ProfilePage /></ProtectedAdminRoute>} />
+          <Route path="/admin/notifications" element={<ProtectedAdminRoute><AdminNotificationsPage /></ProtectedAdminRoute>} />
 
           {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -25,6 +25,7 @@ const METHOD_COLORS = {
   Cash: "bg-emerald-50 text-emerald-700",
   UPI: "bg-blue-50 text-blue-700",
   Card: "bg-purple-50 text-purple-700",
+  Razorpay: "bg-indigo-50 text-indigo-700",
 };
 
 function formatDate(d) {

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-export const PAYMENT_METHODS = ["Cash", "UPI", "Card"];
+export const PAYMENT_METHODS = ["Cash", "UPI", "Card", "Razorpay"];
 
 export const PAYMENT_STATUSES = ["Pending", "Successful", "Failed"];
 
@@ -43,6 +43,26 @@ const paymentSchema = new mongoose.Schema(
     },
     // Optional note for demo/reference (never store real card/UPI credentials)
     note: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    gateway: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpayPaymentId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpaySignature: {
       type: String,
       trim: true,
       default: "",

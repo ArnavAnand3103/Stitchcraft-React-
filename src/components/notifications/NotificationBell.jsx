@@ -22,9 +22,18 @@ export default function NotificationBell() {
 
   useEffect(() => {
     fetchCount();
-    // Refresh count every 30 seconds
-    const interval = setInterval(fetchCount, 30000);
-    return () => clearInterval(interval);
+    const handleFocus = () => {
+      if (document.visibilityState === "visible") fetchCount();
+    };
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleFocus);
+    // Refresh count every 15 seconds
+    const interval = setInterval(fetchCount, 15000);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleFocus);
+      clearInterval(interval);
+    };
   }, []);
 
   // Close dropdown when clicking outside

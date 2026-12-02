@@ -22,18 +22,9 @@ import measurementService from "@/services/measurementService";
 import { getErrorMessage } from "@/services/api";
 import { useAuth } from "@/components/providers/AuthProvider";
 
-const GARMENT_FILTER_OPTIONS = [
-  "All",
-  "Shirt",
-  "T-Shirt",
-  "Trouser",
-  "Jeans",
-  "Kurta",
-  "Suit",
-  "Blouse",
-  "Dress",
-  "Other",
-];
+import { GARMENT_TYPES } from "@/utils/garmentMeasurements";
+
+const GARMENT_FILTER_OPTIONS = ["All", ...GARMENT_TYPES];
 
 export default function BodyMeasurementsPage() {
   const { user, loading: authLoading } = useAuth();
@@ -89,7 +80,7 @@ export default function BodyMeasurementsPage() {
   }, [search, garmentFilter]);
 
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       fetchStats();
       fetchMeasurements();
 
@@ -127,7 +118,7 @@ export default function BodyMeasurementsPage() {
     }
   };
 
-  if (authLoading || (user && user.role !== "admin")) {
+  if (authLoading || (user && user.role !== "tailor")) {
     return null;
   }
 

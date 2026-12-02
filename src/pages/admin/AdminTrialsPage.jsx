@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import {
-  CalendarClock, Eye, Trash2, X, ChevronDown, ClipboardList,
+  CalendarClock, Eye, Trash2, X, ChevronDown, ClipboardList, RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
@@ -51,6 +51,7 @@ export default function AdminTrialsPage() {
 
   const [trials, setTrials] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [viewing, setViewing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -60,21 +61,44 @@ export default function AdminTrialsPage() {
   const [confirmDate, setConfirmDate] = useState("");
   const [confirmTime, setConfirmTime] = useState("");
 
-
-  const fetchTrials = useCallback(async () => {
+  const fetchTrials = useCallback(async ({ silent = false, manual = false } = {}) => {
     try {
-      setLoading(true);
+      if (manual) setRefreshing(true);
+      else if (!silent) setLoading(true);
       const data = await trialService.getTrials();
       setTrials(data.trials || []);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (!silent) toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (manual) setRefreshing(false);
+      else if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (user?.role === "admin") fetchTrials();
+    if (user?.role !== "tailor") return;
+
+    fetchTrials();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        fetchTrials({ silent: true });
+      }
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchTrials({ silent: true });
+      }
+    }, 10000);
+
+    return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      clearInterval(interval);
+    };
   }, [fetchTrials, user]);
 
   // Open view modal and pre-fill confirm fields
@@ -135,7 +159,7 @@ export default function AdminTrialsPage() {
     }
   };
 
-  if (authLoading || !user || user.role !== "admin") {
+  if (authLoading || !user || user.role !== "tailor") {
     return (
       <div className="grid min-h-screen place-items-center bg-[#F8F6F2]">
         <LoadingSpinner size="lg" />
@@ -167,6 +191,15 @@ export default function AdminTrialsPage() {
             <h1 className="font-serif text-3xl font-bold text-[#29221F]">Trial Scheduling</h1>
             <p className="mt-1 text-sm text-[#898078]">Manage all customer fitting trial requests.</p>
           </div>
+          <button
+            type="button"
+            onClick={() => fetchTrials({ manual: true })}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 self-start sm:self-auto rounded-xl border border-[#EAE5DE] bg-white px-4 py-2.5 text-sm font-medium text-[#29221F] hover:bg-[#F8F6F2] transition-colors disabled:opacity-60"
+          >
+            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+            <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
         </div>
 
         {/* Summary Cards */}

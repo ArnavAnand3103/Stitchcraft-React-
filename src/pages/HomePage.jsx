@@ -18,5 +18,8 @@ export default function HomePage() {
     return <Navigate to="/login" replace />;
   }
 
-  return <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />;
+  const target =
+    user.role === "admin" ? "/admin/dashboard" : user.role === "tailor" ? "/tailor" : "/dashboard";
+
+  return <Navigate to={target} replace />;
 }

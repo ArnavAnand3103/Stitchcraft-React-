@@ -9,6 +9,11 @@ const trialSchema = new mongoose.Schema(
       ref: "User",
       required: [true, "Customer is required"],
     },
+    tailorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     bookingId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Booking",

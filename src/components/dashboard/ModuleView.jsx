@@ -20,7 +20,7 @@ import Link from "next/link";
 
 export default function ModuleView({ tab, user }) {
   if (tab === "customers") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -32,7 +32,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/customers"
+              href="/tailor/customers"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Customer Management</span>
@@ -48,16 +48,16 @@ export default function ModuleView({ tab, user }) {
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-amber-600">
           <ShieldAlert size={28} />
         </div>
-        <h2 className="font-serif text-2xl font-bold text-espresso">Administrator Access Required</h2>
+        <h2 className="font-serif text-2xl font-bold text-espresso">Tailor Access Required</h2>
         <p className="text-sm text-muted">
-          Customer directory management is restricted to authorized Atelier Administrators. Please sign in with an administrator account to view or manage customer records.
+          Customer directory management is restricted to approved Atelier Tailors. Please sign in with an approved tailor account to view or manage customer records.
         </p>
       </div>
     );
   }
 
   if (tab === "measurements") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-champagne/15 text-espresso">
@@ -69,7 +69,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/measurements"
+              href="/tailor/measurements"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Body Measurements</span>
@@ -88,7 +88,7 @@ export default function ModuleView({ tab, user }) {
         <h2 className="font-serif text-2xl font-bold text-espresso">My Body Measurements</h2>
         <p className="text-sm text-muted">
           Save your fitting measurements so the tailor can prepare your garments perfectly.
-          Your measurements are private and visible only to you and the admin.
+          Your measurements are private and visible only to you and the tailor.
         </p>
         <div className="pt-2">
           <Link
@@ -104,7 +104,7 @@ export default function ModuleView({ tab, user }) {
   }
 
   if (tab === "fabrics") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -116,7 +116,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/fabrics"
+              href="/tailor/fabrics"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Fabric Management</span>
@@ -156,7 +156,7 @@ export default function ModuleView({ tab, user }) {
   }
 
   if (tab === "bookings") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -168,7 +168,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/bookings"
+              href="/tailor/bookings"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Booking Management</span>
@@ -209,7 +209,7 @@ export default function ModuleView({ tab, user }) {
   }
 
   if (tab === "trials") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -221,7 +221,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/trials"
+              href="/tailor/trials"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Trial Management</span>
@@ -262,7 +262,7 @@ export default function ModuleView({ tab, user }) {
   }
 
   if (tab === "payments") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -274,7 +274,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/payments"
+              href="/tailor/payments"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Payment Management</span>
@@ -315,7 +315,7 @@ export default function ModuleView({ tab, user }) {
   }
 
   if (tab === "orders") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -327,7 +327,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/orders"
+              href="/tailor/orders"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Order Management</span>
@@ -361,7 +361,7 @@ export default function ModuleView({ tab, user }) {
   }
 
   if (tab === "analytics") {
-    if (user?.role === "admin") {
+    if (user?.role === "tailor" || user?.role === "admin") {
       return (
         <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600">
@@ -373,7 +373,7 @@ export default function ModuleView({ tab, user }) {
           </p>
           <div className="pt-2">
             <Link
-              href="/admin/reports"
+              href={user?.role === "admin" ? "/admin/reports" : "/tailor/reports"}
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <span>Open Reports</span>
@@ -391,13 +391,19 @@ export default function ModuleView({ tab, user }) {
         </div>
         <h2 className="font-serif text-2xl font-bold text-espresso">Reports &amp; Analytics</h2>
         <p className="text-sm text-muted">
-          Analytics and reports are available for administrators only.
+          Analytics and reports are available for administrators and approved tailors only.
         </p>
       </div>
     );
   }
 
   if (tab === "notifications") {
+    const notifHref =
+      user?.role === "admin"
+        ? "/admin/notifications"
+        : user?.role === "tailor"
+        ? "/tailor/notifications"
+        : "/notifications";
     return (
       <div className="rounded-2xl border border-line bg-white p-8 shadow-soft text-center max-w-xl mx-auto space-y-4">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-champagne/15">
@@ -409,7 +415,7 @@ export default function ModuleView({ tab, user }) {
         </p>
         <div className="pt-2">
           <Link
-            href={user?.role === "admin" ? "/admin/notifications" : "/notifications"}
+            href={notifHref}
             className="inline-flex items-center gap-2 rounded-xl bg-champagne px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-champagne/90 transition-colors"
           >
             <span>View Notifications</span>

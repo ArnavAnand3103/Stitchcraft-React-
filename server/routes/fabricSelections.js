@@ -4,7 +4,7 @@ import Fabric from "../models/Fabric.js";
 import FabricSelection from "../models/FabricSelection.js";
 import Customer from "../models/Customer.js";
 import User from "../models/User.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import { requireAuth, requireTailor } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -47,11 +47,13 @@ router.get("/my", requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/fabric-selections/all (Admin only)
-router.get("/all", requireAdmin, async (req, res) => {
+// GET /api/fabric-selections/all (Tailor only)
+router.get("/all", requireTailor, async (req, res) => {
   try {
     await connectDB();
-    const selections = await FabricSelection.find()
+    const selections = await FabricSelection.find({
+      $or: [{ tailorId: req.user._id }, { tailorId: null }],
+    })
       .populate("fabricId")
       .populate("userId", "name email phone")
       .populate("customerId", "name email phone")
@@ -83,7 +85,7 @@ router.post("/", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const user = req.user;
-    const { fabricId, notes } = req.body;
+    const { fabricId, notes, selectedColor, selectedColors } = req.body;
     const quantity = Number(req.body.quantity);
 
     if (!fabricId) {
@@ -105,8 +107,35 @@ router.post("/", requireAuth, async (req, res) => {
       });
     }
 
+    let normalizedColors = [];
+    if (Array.isArray(selectedColors)) {
+      normalizedColors = selectedColors
+        .map((c) => String(c || "").trim())
+        .filter(Boolean);
+    } else if (typeof selectedColor === "string" && selectedColor.trim()) {
+      normalizedColors = selectedColor
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean);
+    }
+
+    if (normalizedColors.length === 0 && fabric.color) {
+      normalizedColors = [String(fabric.color).trim()];
+    }
+
+    // Deduplicate case-insensitively while preserving display casing
+    const dedupedColors = [];
+    const seen = new Set();
+    for (const col of normalizedColors) {
+      const key = col.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        dedupedColors.push(col);
+      }
+    }
+
     let targetUser = user;
-    if (user.role === "admin") {
+    if (user.role === "tailor" || user.role === "admin") {
       const customerUser = await User.findOne({ role: "customer" });
       if (customerUser) {
         targetUser = customerUser;
@@ -120,8 +149,11 @@ router.post("/", requireAuth, async (req, res) => {
     const selection = await FabricSelection.create({
       userId: targetUser._id,
       customerId: customer._id,
+      tailorId: req.body.tailorId || (user.role === "tailor" ? user._id : null),
       fabricId: fabric._id,
       quantity,
+      selectedColor: dedupedColors.join(", "),
+      selectedColors: dedupedColors,
       pricePerMeter,
       totalPrice,
       notes: notes ? String(notes).trim() : "",
@@ -153,7 +185,10 @@ router.delete("/:id", requireAuth, async (req, res) => {
       return res.status(404).json({ message: "Selected fabric record not found" });
     }
 
-    if (String(selection.userId) !== String(user._id) && user.role !== "admin") {
+    if (
+      String(selection.userId) !== String(user._id) &&
+      (user.role !== "tailor" || (selection.tailorId && String(selection.tailorId) !== String(user._id)))
+    ) {
       return res.status(403).json({ message: "Forbidden" });
     }
 

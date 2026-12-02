@@ -8,6 +8,7 @@ import {
   PackageCheck,
   IndianRupee,
   Layers,
+  Scissors,
   RefreshCw,
   Loader2,
   TrendingUp,
@@ -172,13 +173,20 @@ export default function ReportsPage() {
         {!loading && !error && overview && (
           <>
             {/* ── Summary cards ──────────────────────────────────────── */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               <StatCard
                 icon={Users}
                 label="Total Customers"
                 value={overview.totalCustomers.toLocaleString()}
                 iconBg="bg-blue-50"
                 iconColor="text-blue-600"
+              />
+              <StatCard
+                icon={Scissors}
+                label="Total Tailors"
+                value={(overview.totalTailors ?? 0).toLocaleString()}
+                iconBg="bg-purple-50"
+                iconColor="text-purple-600"
               />
               <StatCard
                 icon={CalendarCheck}

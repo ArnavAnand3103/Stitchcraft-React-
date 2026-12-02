@@ -15,6 +15,7 @@ import toast from "react-hot-toast";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import fabricService from "@/services/fabricService";
 import { getErrorMessage } from "@/services/api";
+import { getSelectionColors, getColorSwatchHex } from "@/utils/fabricColors";
 
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=800&auto=format&fit=crop&q=80";
@@ -145,9 +146,20 @@ export default function MyFabrics() {
                           <span className="rounded-full bg-champagne/15 px-2.5 py-0.5 text-xs font-semibold text-espresso">
                             {fabric.category || "Fabric"}
                           </span>
-                          <span className="text-xs text-muted">
-                            Color: <strong>{fabric.color || "Standard"}</strong>
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {getSelectionColors(item, fabric).map((col) => (
+                              <span
+                                key={col}
+                                className="inline-flex items-center gap-1 rounded-full border border-line bg-ivory/70 px-2 py-0.5 text-[11px] font-medium text-espresso"
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full border border-line shrink-0"
+                                  style={{ backgroundColor: getColorSwatchHex(col) }}
+                                />
+                                <span>{col}</span>
+                              </span>
+                            ))}
+                          </div>
                         </div>
 
                         <h3 className="font-serif text-lg font-bold text-espresso">

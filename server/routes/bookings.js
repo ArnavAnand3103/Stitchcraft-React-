@@ -6,7 +6,7 @@ import User from "../models/User.js";
 import "../models/Fabric.js";
 import "../models/Measurement.js";
 import { requireAuth, getAuthUser } from "../middleware/auth.js";
-import createNotification, { getAdminUserId } from "../lib/createNotification.js";
+import createNotification, { notifyTailors } from "../lib/createNotification.js";
 
 const router = express.Router();
 
@@ -27,8 +27,10 @@ router.get("/", requireAuth, async (req, res) => {
     const user = req.user;
     let bookings;
 
-    if (user.role === "admin") {
-      bookings = await Booking.find()
+    if (user.role === "tailor") {
+      bookings = await Booking.find({
+        $or: [{ tailorId: user._id }, { tailorId: null }],
+      })
         .populate("customerId", "name email phone")
         .populate("measurementId", "garmentType chest waist")
         .populate("fabricId", "name category color pricePerMeter")
@@ -50,8 +52,8 @@ router.get("/", requireAuth, async (req, res) => {
 router.post("/", requireAuth, async (req, res) => {
   try {
     const user = req.user;
-    if (user.role === "admin") {
-      return res.status(403).json({ message: "Admins cannot create bookings" });
+    if (user.role === "tailor" || user.role === "admin") {
+      return res.status(403).json({ message: "Only customers can create bookings" });
     }
 
     await connectDB();
@@ -108,17 +110,13 @@ router.post("/", requireAuth, async (req, res) => {
       relatedId: booking._id,
     });
 
-    // Notify admin
-    const adminId = await getAdminUserId();
-    if (adminId) {
-      await createNotification({
-        userId: adminId,
-        title: "New Booking Request",
-        message: `${user.name} submitted a new ${garmentType} booking.`,
-        type: "Booking",
-        relatedId: booking._id,
-      });
-    }
+    // Notify approved tailors
+    await notifyTailors({
+      title: "New Booking Request",
+      message: `${user.name} submitted a new ${garmentType} booking.`,
+      type: "Booking",
+      relatedId: booking._id,
+    });
 
     return res.status(201).json({ booking: populated, message: "Booking created successfully" });
   } catch (err) {
@@ -135,7 +133,11 @@ router.get("/:id", requireAuth, async (req, res) => {
       return res.status(404).json({ message: "Booking not found" });
     }
 
-    if (req.user.role !== "admin" && String(booking.customerId._id) !== String(req.user._id)) {
+    if (req.user.role === "tailor") {
+      if (booking.tailorId && String(booking.tailorId) !== String(req.user._id)) {
+        return res.status(403).json({ message: "Forbidden: booking belongs to another tailor" });
+      }
+    } else if (String(booking.customerId._id) !== String(req.user._id)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -165,7 +167,13 @@ router.put("/:id", async (req, res) => {
 
     const { status, deliveryDate, instructions } = req.body;
 
-    if (user.role === "admin") {
+    if (user.role === "tailor") {
+      if (booking.tailorId && String(booking.tailorId) !== String(user._id)) {
+        return res.status(403).json({ message: "Forbidden: booking belongs to another tailor" });
+      }
+      if (!booking.tailorId) {
+        booking.tailorId = user._id;
+      }
       if (status) {
         if (!BOOKING_STATUSES.includes(status)) {
           return res.status(400).json({ message: "Invalid status value" });
@@ -199,7 +207,7 @@ router.put("/:id", async (req, res) => {
     const updated = await getBooking(req.params.id);
 
     // Notifications
-    if (user.role === "admin" && status) {
+    if (user.role === "tailor" && status) {
       await createNotification({
         userId: booking.customerId,
         title: "Booking Status Updated",
@@ -207,17 +215,13 @@ router.put("/:id", async (req, res) => {
         type: "Booking",
         relatedId: booking._id,
       });
-    } else if (user.role !== "admin" && status === "Cancelled") {
-      const adminId = await getAdminUserId();
-      if (adminId) {
-        await createNotification({
-          userId: adminId,
-          title: "Booking Cancelled",
-          message: `${user.name} cancelled their booking for ${booking.garmentType}.`,
-          type: "Booking",
-          relatedId: booking._id,
-        });
-      }
+    } else if (user.role !== "tailor" && status === "Cancelled") {
+      await notifyTailors({
+        title: "Booking Cancelled",
+        message: `${user.name} cancelled their booking for ${booking.garmentType}.`,
+        type: "Booking",
+        relatedId: booking._id,
+      });
     }
 
     return res.json({ booking: updated, message: "Booking updated successfully" });
@@ -229,15 +233,19 @@ router.put("/:id", async (req, res) => {
 // DELETE /api/bookings/:id
 router.delete("/:id", requireAuth, async (req, res) => {
   try {
-    if (req.user.role !== "admin") {
-      return res.status(403).json({ message: "Only admin can delete bookings" });
+    if (req.user.role !== "tailor") {
+      return res.status(403).json({ message: "Only tailor can delete bookings" });
     }
 
     await connectDB();
-    const booking = await Booking.findByIdAndDelete(req.params.id);
-    if (!booking) {
+    const existing = await Booking.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({ message: "Booking not found" });
     }
+    if (existing.tailorId && String(existing.tailorId) !== String(req.user._id)) {
+      return res.status(403).json({ message: "Forbidden: booking belongs to another tailor" });
+    }
+    await Booking.findByIdAndDelete(req.params.id);
 
     return res.json({ message: "Booking deleted successfully" });
   } catch (err) {

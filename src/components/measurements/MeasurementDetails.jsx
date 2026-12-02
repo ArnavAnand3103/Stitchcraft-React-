@@ -2,6 +2,7 @@
 
 import { X, Calendar, Shirt, User, FileText, Ruler } from "lucide-react";
 import MeasurementCard from "./MeasurementCard";
+import { getDisplayFieldsForMeasurement } from "@/utils/garmentMeasurements";
 
 export default function MeasurementDetails({ measurement, isOpen, onClose }) {
   if (!isOpen || !measurement) return null;
@@ -16,18 +17,7 @@ export default function MeasurementDetails({ measurement, isOpen, onClose }) {
     });
   };
 
-  const fields = [
-    { label: "Chest", value: measurement.chest },
-    { label: "Waist", value: measurement.waist },
-    { label: "Hip", value: measurement.hip },
-    { label: "Shoulder", value: measurement.shoulder },
-    { label: "Neck", value: measurement.neck },
-    { label: "Sleeve Length", value: measurement.sleeveLength },
-    { label: "Arm Length", value: measurement.armLength },
-    { label: "Shirt Length", value: measurement.shirtLength },
-    { label: "Trouser Length", value: measurement.trouserLength },
-    { label: "Inseam", value: measurement.inseam },
-  ];
+  const fields = getDisplayFieldsForMeasurement(measurement);
 
   const customerName = measurement.customerId?.name || "Unknown Customer";
   const customerEmail = measurement.customerId?.email || "";

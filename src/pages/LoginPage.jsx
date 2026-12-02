@@ -54,7 +54,9 @@ export default function LoginPage() {
       });
       toast.success(`Welcome back, ${user.name.split(" ")[0]}`);
       if (user.role === "admin") {
-        router.push("/admin");
+        router.push("/admin/dashboard");
+      } else if (user.role === "tailor") {
+        router.push("/tailor");
       } else {
         router.push("/dashboard");
       }

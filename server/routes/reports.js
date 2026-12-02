@@ -5,17 +5,18 @@ import Booking, { BOOKING_STATUSES } from "../models/Booking.js";
 import Order from "../models/Order.js";
 import Payment from "../models/Payment.js";
 import Fabric, { FABRIC_CATEGORIES } from "../models/Fabric.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireTailorOrAdmin } from "../middleware/auth.js";
 
 const router = express.Router();
 
 // GET /api/reports/overview
-router.get("/overview", requireAdmin, async (req, res) => {
+router.get("/overview", requireTailorOrAdmin, async (req, res) => {
   try {
     await connectDB();
-    const [totalCustomers, totalBookings, totalCompletedOrders, revenueResult] =
+    const [totalCustomers, totalTailors, totalBookings, totalCompletedOrders, revenueResult] =
       await Promise.all([
         User.countDocuments({ role: "customer" }),
+        User.countDocuments({ role: "tailor" }),
         Booking.countDocuments(),
         Order.countDocuments({ orderStatus: "Completed" }),
         Payment.aggregate([
@@ -28,6 +29,7 @@ router.get("/overview", requireAdmin, async (req, res) => {
 
     return res.json({
       totalCustomers,
+      totalTailors,
       totalBookings,
       totalCompletedOrders,
       totalRevenue,
@@ -38,7 +40,7 @@ router.get("/overview", requireAdmin, async (req, res) => {
 });
 
 // GET /api/reports/revenue
-router.get("/revenue", requireAdmin, async (req, res) => {
+router.get("/revenue", requireTailorOrAdmin, async (req, res) => {
   try {
     await connectDB();
     const [totalResult, countResult, monthlyAgg] = await Promise.all([
@@ -80,7 +82,7 @@ router.get("/revenue", requireAdmin, async (req, res) => {
 });
 
 // GET /api/reports/bookings
-router.get("/bookings", requireAdmin, async (req, res) => {
+router.get("/bookings", requireTailorOrAdmin, async (req, res) => {
   try {
     await connectDB();
     const statusAgg = await Booking.aggregate([
@@ -112,7 +114,7 @@ router.get("/bookings", requireAdmin, async (req, res) => {
 });
 
 // GET /api/reports/customers
-router.get("/customers", requireAdmin, async (req, res) => {
+router.get("/customers", requireTailorOrAdmin, async (req, res) => {
   try {
     await connectDB();
     const now = new Date();
@@ -139,7 +141,7 @@ router.get("/customers", requireAdmin, async (req, res) => {
 });
 
 // GET /api/reports/fabrics
-router.get("/fabrics", requireAdmin, async (req, res) => {
+router.get("/fabrics", requireTailorOrAdmin, async (req, res) => {
   try {
     await connectDB();
     const [total, outOfStock, categoryAgg] = await Promise.all([
