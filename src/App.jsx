@@ -36,15 +36,17 @@ import AdminBookings from "./pages/admin/AdminBookings";
 import AdminOrders from "./pages/admin/AdminOrders";
 
 import TailorDashboardPage from "./pages/tailor/TailorDashboardPage";
-import AdminBookingsPage from "./pages/admin/AdminBookingsPage";
-import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
-import AdminFabricsPage from "./pages/admin/AdminFabricsPage";
-import AdminMeasurementsPage from "./pages/admin/AdminMeasurementsPage";
+import TailorBookingsPage from "./pages/tailor/TailorBookingsPage";
+import TailorCustomersPage from "./pages/tailor/TailorCustomersPage";
+import TailorFabricsPage from "./pages/tailor/TailorFabricsPage";
+import TailorMeasurementsPage from "./pages/tailor/TailorMeasurementsPage";
+import TailorNotificationsPage from "./pages/tailor/TailorNotificationsPage";
+import TailorOrdersPage from "./pages/tailor/TailorOrdersPage";
+import TailorPaymentsPage from "./pages/tailor/TailorPaymentsPage";
+import TailorReportsPage from "./pages/tailor/TailorReportsPage";
+import TailorTrialsPage from "./pages/tailor/TailorTrialsPage";
 import AdminNotificationsPage from "./pages/admin/AdminNotificationsPage";
-import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
-import AdminPaymentsPage from "./pages/admin/AdminPaymentsPage";
 import AdminReportsPage from "./pages/admin/AdminReportsPage";
-import AdminTrialsPage from "./pages/admin/AdminTrialsPage";
 
 function getHomePath(user) {
   if (!user) return "/login";
@@ -171,15 +173,15 @@ export default function App() {
 
           {/* Tailor Protected Routes */}
           <Route path="/tailor" element={<ProtectedTailorRoute><TailorDashboardPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/bookings" element={<ProtectedTailorRoute><AdminBookingsPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/customers" element={<ProtectedTailorRoute><AdminCustomersPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/fabrics" element={<ProtectedTailorRoute><AdminFabricsPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/measurements" element={<ProtectedTailorRoute><AdminMeasurementsPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/notifications" element={<ProtectedTailorRoute><AdminNotificationsPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/orders" element={<ProtectedTailorRoute><AdminOrdersPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/payments" element={<ProtectedTailorRoute><AdminPaymentsPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/reports" element={<ProtectedTailorRoute><AdminReportsPage /></ProtectedTailorRoute>} />
-          <Route path="/tailor/trials" element={<ProtectedTailorRoute><AdminTrialsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/bookings" element={<ProtectedTailorRoute><TailorBookingsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/customers" element={<ProtectedTailorRoute><TailorCustomersPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/fabrics" element={<ProtectedTailorRoute><TailorFabricsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/measurements" element={<ProtectedTailorRoute><TailorMeasurementsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/notifications" element={<ProtectedTailorRoute><TailorNotificationsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/orders" element={<ProtectedTailorRoute><TailorOrdersPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/payments" element={<ProtectedTailorRoute><TailorPaymentsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/reports" element={<ProtectedTailorRoute><TailorReportsPage /></ProtectedTailorRoute>} />
+          <Route path="/tailor/trials" element={<ProtectedTailorRoute><TailorTrialsPage /></ProtectedTailorRoute>} />
 
           {/* Admin Protected Routes */}
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
